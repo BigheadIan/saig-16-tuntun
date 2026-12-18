@@ -129,6 +129,10 @@ test('Independent spaces, private review, no visitor adjudication, persisted dec
  a.equal(rows[0].disputes,1);a.notEqual(rows[0].scope,A);
  const verdict={op:'returnFunds',scope:rows[0].scope,id:'T001',confirm:true,rev:s.rev};
  await request(B,verdict,false,403);
+ await request(admin,verdict,true,400);
+ await request(admin,{...verdict,op:'arbitrate',reason:' '},true,400);
+ a.equal((await request(A)).orders[0].status,'disputed');
+ verdict.reason='双方核实未交接';
  await request(admin,verdict,true);await request(admin,verdict,true,400);
  await close();await open();
  a.equal((await request(A)).orders[0].status,'refunded');a.equal((await request(B)).orders.length,0);

@@ -123,6 +123,7 @@ function start(port=46116,filename,edgeSocket,operatorKey){
   if(!['overview','get','ticket','arbitrate','returnFunds'].includes(x.op))return out(403,{error:'不支持的管理操作'});
   if(x.op==='ticket')return out(200,await ai(x.scope,x,await h.run({op:'get'},x.scope)));
   const reason=typeof x.reason==='string'?x.reason.trim().slice(0,160):'';
+  if(['arbitrate','returnFunds'].includes(x.op)&&reason.length<2)return out(400,{error:'请填写处理依据'});
   const data=await h.run({op:x.op,rev:x.rev,id:x.id,confirm:x.confirm,reason},x.scope);
   if(x.op==='overview')return out(200,data);
   const {orders,people,credit,policy,messages,posts,auto,trial,threads}=data;
