@@ -1,133 +1,51 @@
 [
   {
-    "version": "tt/1",
-    "order": "T001",
-    "round": 1,
-    "from": "p25",
-    "to": "p3",
-    "type": "OFFER",
-    "card": {
-      "task": "带饭",
-      "item": "热干面",
-      "place": "三舍大厅",
-      "time": "12:30",
-      "amount": 5
+    "jsonrpc": "2.0",
+    "id": "c2356e1a-e7c9-4cfb-a4c6-ab41f664188e",
+    "method": "SendMessage",
+    "params": {
+      "message": {
+        "messageId": "13865d31-679b-4d1f-9f7e-acb8d0b695af",
+        "contextId": "60a76de3-569e-48c9-a547-d822bb19e7db",
+        "role": "ROLE_USER",
+        "parts": [
+          {
+            "mediaType": "application/json",
+            "data": {
+              "type": "OFFER",
+              "candidate": 1,
+              "card": {
+                "task": "带饭",
+                "item": "热干面",
+                "time": "12:30",
+                "place": "三舍大厅",
+                "amount": 5
+              }
+            }
+          }
+        ]
+      }
     }
   },
   {
-    "version": "tt/1",
-    "order": "T001",
-    "round": 1,
-    "threadId": 1,
-    "from": "p3",
-    "to": "p25",
-    "type": "PROPOSE",
-    "terms": {
-      "task": "带饭",
-      "item": "热干面",
-      "place": "三舍大厅",
-      "time": "12:30",
-      "amount": 5
-    },
-    "ok": true,
-    "reason": "确认一下：12:30 有空，5 积分符合要求，待主人确认。"
-  },
-  {
-    "version": "tt/1",
-    "order": "T001",
-    "round": 1,
-    "from": "p25",
-    "to": "p15",
-    "type": "OFFER",
-    "card": {
-      "task": "带饭",
-      "item": "热干面",
-      "place": "三舍大厅",
-      "time": "12:30",
-      "amount": 5
+    "jsonrpc": "2.0",
+    "id": "c2356e1a-e7c9-4cfb-a4c6-ab41f664188e",
+    "result": {
+      "message": {
+        "messageId": "d8cba58f-d339-4f47-aedb-3c6c82a4cbdc",
+        "contextId": "60a76de3-569e-48c9-a547-d822bb19e7db",
+        "role": "ROLE_AGENT",
+        "parts": [
+          {
+            "mediaType": "application/json",
+            "data": {
+              "type": "PROPOSE",
+              "ok": true,
+              "reason": "慢慢来，愿意帮忙，先问问我的主人吧。"
+            }
+          }
+        ]
+      }
     }
-  },
-  {
-    "version": "tt/1",
-    "order": "T001",
-    "round": 1,
-    "threadId": 2,
-    "from": "p15",
-    "to": "p25",
-    "type": "PROPOSE",
-    "terms": {
-      "task": "带饭",
-      "item": "热干面",
-      "place": "三舍大厅",
-      "time": "12:30",
-      "amount": 5
-    },
-    "ok": true,
-    "reason": "确认一下：12:30 有空，5 积分符合要求，待主人确认。"
-  },
-  {
-    "version": "tt/1",
-    "order": "T001",
-    "round": 1,
-    "from": "p25",
-    "to": "p8",
-    "type": "OFFER",
-    "card": {
-      "task": "带饭",
-      "item": "热干面",
-      "place": "三舍大厅",
-      "time": "12:30",
-      "amount": 5
-    }
-  },
-  {
-    "version": "tt/1",
-    "order": "T001",
-    "round": 1,
-    "threadId": 3,
-    "from": "p8",
-    "to": "p25",
-    "type": "PROPOSE",
-    "terms": {
-      "task": "带饭",
-      "item": "热干面",
-      "place": "三舍大厅",
-      "time": "12:30",
-      "amount": 5
-    },
-    "ok": true,
-    "reason": "好呀！我能赶上！等主人点头。"
-  },
-  {
-    "version": "tt/1",
-    "order": "T001",
-    "round": 1,
-    "from": "p3",
-    "to": "p25",
-    "type": "ACCEPT",
-    "terms": {
-      "task": "带饭",
-      "item": "热干面",
-      "place": "三舍大厅",
-      "time": "12:30",
-      "amount": 5
-    },
-    "at": 1797602785043
-  },
-  {
-    "version": "tt/1",
-    "order": "T001",
-    "round": 1,
-    "from": "p25",
-    "to": "p3",
-    "type": "CONFIRM",
-    "terms": {
-      "task": "带饭",
-      "item": "热干面",
-      "place": "三舍大厅",
-      "time": "12:30",
-      "amount": 5
-    },
-    "at": 1797602785044
   }
 ]
