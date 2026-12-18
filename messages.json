@@ -1,0 +1,133 @@
+[
+  {
+    "version": "tt/1",
+    "order": "T001",
+    "round": 1,
+    "from": "p25",
+    "to": "p3",
+    "type": "OFFER",
+    "card": {
+      "task": "带饭",
+      "item": "热干面",
+      "place": "三舍大厅",
+      "time": "12:30",
+      "amount": 5
+    }
+  },
+  {
+    "version": "tt/1",
+    "order": "T001",
+    "round": 1,
+    "threadId": 1,
+    "from": "p3",
+    "to": "p25",
+    "type": "PROPOSE",
+    "terms": {
+      "task": "带饭",
+      "item": "热干面",
+      "place": "三舍大厅",
+      "time": "12:30",
+      "amount": 5
+    },
+    "ok": true,
+    "reason": "确认一下：12:30 有空，5 积分符合要求，待主人确认。"
+  },
+  {
+    "version": "tt/1",
+    "order": "T001",
+    "round": 1,
+    "from": "p25",
+    "to": "p15",
+    "type": "OFFER",
+    "card": {
+      "task": "带饭",
+      "item": "热干面",
+      "place": "三舍大厅",
+      "time": "12:30",
+      "amount": 5
+    }
+  },
+  {
+    "version": "tt/1",
+    "order": "T001",
+    "round": 1,
+    "threadId": 2,
+    "from": "p15",
+    "to": "p25",
+    "type": "PROPOSE",
+    "terms": {
+      "task": "带饭",
+      "item": "热干面",
+      "place": "三舍大厅",
+      "time": "12:30",
+      "amount": 5
+    },
+    "ok": true,
+    "reason": "确认一下：12:30 有空，5 积分符合要求，待主人确认。"
+  },
+  {
+    "version": "tt/1",
+    "order": "T001",
+    "round": 1,
+    "from": "p25",
+    "to": "p8",
+    "type": "OFFER",
+    "card": {
+      "task": "带饭",
+      "item": "热干面",
+      "place": "三舍大厅",
+      "time": "12:30",
+      "amount": 5
+    }
+  },
+  {
+    "version": "tt/1",
+    "order": "T001",
+    "round": 1,
+    "threadId": 3,
+    "from": "p8",
+    "to": "p25",
+    "type": "PROPOSE",
+    "terms": {
+      "task": "带饭",
+      "item": "热干面",
+      "place": "三舍大厅",
+      "time": "12:30",
+      "amount": 5
+    },
+    "ok": true,
+    "reason": "好呀！我能赶上！等主人点头。"
+  },
+  {
+    "version": "tt/1",
+    "order": "T001",
+    "round": 1,
+    "from": "p3",
+    "to": "p25",
+    "type": "ACCEPT",
+    "terms": {
+      "task": "带饭",
+      "item": "热干面",
+      "place": "三舍大厅",
+      "time": "12:30",
+      "amount": 5
+    },
+    "at": 1797602785043
+  },
+  {
+    "version": "tt/1",
+    "order": "T001",
+    "round": 1,
+    "from": "p25",
+    "to": "p3",
+    "type": "CONFIRM",
+    "terms": {
+      "task": "带饭",
+      "item": "热干面",
+      "place": "三舍大厅",
+      "time": "12:30",
+      "amount": 5
+    },
+    "at": 1797602785044
+  }
+]
