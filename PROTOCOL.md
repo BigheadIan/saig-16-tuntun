@@ -66,3 +66,5 @@
 trace 仅限客服。默认返回最近 100 个事件，可用 ref 筛单、after 取增量、before 看更早事件、seq 查看一条脱敏报文。近十笔展示总数、已接数与已接单平均轮次；未接单不能视为达标。
 
 独立员工凭证访问 `api/manage`。support 和 get 查看订单、成员与日志，photo 查看交付照，ticket 整理争议。核实后提交理由与当前版本，选择 returnFunds 或 arbitrate。riskResolve 人工复核预警；policySave 修改检查阈值。会员身份不能调用上述管理操作。
+
+客服的 simulate 只接受已明确授权的测试会员，须再次确认。独立窗口持有短期凭证，不写入浏览器持久存储，不能恢复或复制账号。endSimulation 结束窗口；授权人可关闭 testSeat 撤销。客服操作日志区分模拟登录、操作请求和退出。对外 A2A 接口没有这些能力。

@@ -1,0 +1,13 @@
+runtime/
+node_modules/
+.DS_Store
+*.log
+evidence/
+dist/
+output/playwright/
+ai-config.json
+*.sqlite*
+*.key
+*.hash
+.env*
+*.pem
