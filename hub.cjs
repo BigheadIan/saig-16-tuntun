@@ -96,6 +96,7 @@ function hub(filename=':memory:',clock=Date.now,partition){
    if(op==='restore')return spaces.friends.restore(input.code);
    const f=spaces.friends;
    if(['planTalk','profile','saveProfile','thread','visit','duet','direct','inbox','robotReply'].includes(op))return f.community.act(scope,input,t,negotiate);
+   if(op==='help')return f.service.act(input,scope,t,false);
    if(op==='chatLimit'){const m=f.accounts.profile(scope);check(m,'请先登录');f.community.limit(m.number,t);return}
    if(op==='stories')return require('./classmates.cjs').stories(spaces);
    if(op==='trust')return f.trust.top(scope);
@@ -202,12 +203,14 @@ function hub(filename=':memory:',clock=Date.now,partition){
  let tail=Promise.resolve();
  async function execute(x,id){
   if(!spaces)return operate(x);
+  if(x.op==='helpStaff')return spaces.friends.service.act(x,null,clock(),true);
   if(x.op==='operatorLog'){
    db.prepare('INSERT INTO oversight VALUES(?,?)').run(clock(),x.detail);return
   }
   if(x.op==='trace')return spaces.friends.trail.read(x);
   if(['support','riskResolve','policySave'].includes(x.op))return spaces.friends.trust.support(x,clock());
   if(x.op==='tick'){
+   spaces.friends.service?.tick(clock());
    if(spaces.friends.matching)await spaces.friends.matching.expand(clock(),negotiate);
    for(const space of spaces.due(clock())){select(space);tick()}
    return;
@@ -229,7 +232,7 @@ function hub(filename=':memory:',clock=Date.now,partition){
   try{
    const result=await operate(x);return audience?audience.forViewer(scope,result):result
   }catch(err){
-   if(['direct','duet','planTalk','orderTalk','picture','note','say','heart','chatLimit'].includes(x.op))spaces.friends.trail?.count(err.message,clock());
+   if(['help','direct','duet','planTalk','orderTalk','picture','note','say','heart','chatLimit'].includes(x.op))spaces.friends.trail?.count(err.message,clock());
    throw err
   }
  }

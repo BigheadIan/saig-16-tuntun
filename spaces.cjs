@@ -3,7 +3,7 @@
 const {createHash, timingSafeEqual, randomBytes}=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
 const hash=value=>createHash('sha256').update(value).digest('hex');
-const commands=new Set(['nearby','profile','saveProfile','thread','visit','duet','direct','inbox','orderTalk','picture','stories','moveStop','arrive','chunk','photo','attach','note','trust','settings','stream','sharing','heart','say','unsay','erasePost','sendPost','mute','login','logout','hall','claim','like','comment','uncomment','decision','drill','circle','publish','removePost','respond','trial','backup','restore','parse','history','rank','dispatch','limits','policy','probe','next','decline','accept','confirm','deliver','release','rate','challenge','cancel']);
+const commands=new Set(['help','nearby','profile','saveProfile','thread','visit','duet','direct','inbox','orderTalk','picture','stories','moveStop','arrive','chunk','photo','attach','note','trust','settings','stream','sharing','heart','say','unsay','erasePost','sendPost','mute','login','logout','hall','claim','like','comment','uncomment','decision','drill','circle','publish','removePost','respond','trial','backup','restore','parse','history','rank','dispatch','limits','policy','probe','next','decline','accept','confirm','deliver','release','rate','challenge','cancel']);
 function identity(req){
  const token=req.headers['x-tuntun-space'];
  return typeof token==='string'&&/^[0-9a-f]{64}$/.test(token)?hash(token):null;

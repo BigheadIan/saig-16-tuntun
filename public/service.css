@@ -1,0 +1,22 @@
+.quickHelp,.careTools,.careHeading,#careForm{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.quickHelp{margin-top:12px}.quickHelp button,.careTools button,.careHeading button{padding:6px 10px;font-size:14px;min-height:34px}
+.settingFocus,.settingAction{padding:12px;border-radius:14px;background:#e4f6ee}
+.settingAction button{margin-right:8px}
+.careHeading{justify-content:space-between}#careState,#callStatus{color:#077362;font-weight:700}
+.careDesk{display:grid;grid-template-columns:minmax(325px,1fr) minmax(440px,2fr);align-items:start;gap:20px}
+.careNumbers{padding:10px 12px;background:#e4f6ee;border-radius:12px;font-weight:700}
+.careTicket{display:block;background:#f0f6f6;border-radius:14px;padding:14px 16px;text-align:left;color:#143e3d;margin:8px 0;width:100%;overflow-wrap:anywhere}
+.careTicket.focused{outline:2px solid #0c8174;background:#e0f7ea}
+.careTicket small,#callStatus,#careWarning,.careLine small{display:block;margin:6px 0}
+#careWindow{width:min(94vw,480px);padding:16px;max-height:94dvh}
+#careWindow section{padding:0;border:0;margin:10px 0;box-shadow:none}
+#careLog{height:min(42vh,440px);overflow:auto;background:#f3f7f6;border-radius:14px;padding:12px;margin:12px 0}
+.careDesk #careLog{height:clamp(280px,45vh,540px)}
+.careLine{overflow-wrap:anywhere;padding:8px 14px;border-radius:14px;background:white;width:fit-content;max-width:85%;margin:7px 0}
+.careLine small{font-size:12px;margin:0 0 3px}
+.selfLine{background:#d3f4e5;margin-left:auto}
+.eventLine{background:transparent;text-align:center;color:#486b68;font-size:14px;margin:8px auto}
+#careForm{flex-wrap:nowrap}#careForm input{flex:1;min-width:0}#careForm button{flex-shrink:0}
+#careWarning{color:#9b3128}.careUnread:after{content:"客服回复";position:absolute;top:-12px;right:6px;background:#cf4c32;color:white;border-radius:12px;font-size:12px;padding:3px 8px}
+button.alertCall,[data-care=hang]{background:#b93c23!important;color:white!important}
+@media(max-width:890px){.careDesk{grid-template-columns:1fr}}

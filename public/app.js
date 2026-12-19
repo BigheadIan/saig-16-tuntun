@@ -54,7 +54,7 @@ const link=(id,title,g='next')=>`<a class="line" href="#${id}">${icon(g)}<b>${ti
 const row=(left,right='')=>`<div class="row">${left}${right}</div>`;
 const list=(a,empty)=>a.join('')||`<p class="quiet">${empty}</p>`;
 const check=(id,label,on=false)=>`<label class="check"><input type="checkbox" id="${id}" ${on?'checked':''}>${label}</label>`;
-const select=(id,title,options,value)=>`<label>${title}<select id="${id}">${options.map(n=>`<option ${n===value?'selected':''} value="${e(n)}">${e(n||'不限')}</option>`).join('')}</select></label>`;
+const select=(id,title,options,value)=>`<label>${title}<select id="${id}">${options.map(n=>`<option ${n===value?'selected':''} value="${e(n)}">${e(n||(id==='place'?'请选择送货点':id==='item'?'不限物品':'不限'))}</option>`).join('')}</select></label>`;
 const match=o=>o.side==='peer'?o.sender:o.recipient;
 const current=()=>s.orders.find(o=>o.id===selected);
 const routeText=c=>(c.pickup?e(c.pickup)+' → ':'')+e(c.place);
@@ -172,6 +172,7 @@ function mine(){
  const a=credit.mine;
  if(page==='me')return head('我的豚豚')+`<section class="profile">${tile(member,88)}<div><h2>${e(member.nick)}</h2><small>豚豚号 ${member.number}</small></div></section>
  <section class="figures"><a href="#13"><strong>${s.balance}</strong>可用积分</a><a href="#13"><strong>${s.held}</strong>冻结积分</a><a href="#14"><strong>${a.score}</strong>信用分</a></section>
+ ${simulated?'':'<section>'+btn('staffHelp','人工客服 · 留言与语音','','light')+'</section>'}
  <section>${link('orders','我的订单','clock')+link('replies','豚豚自动回复','undo')}</section>
  <h2 class="group">设置</h2><section>${link('persona','豚豚性格','spark')+link('prefs','接单偏好 · '+e(credit.prefs.location),'pin')+link('12','隐私与授权','12')}</section>`;
  if(page==='persona')return head('豚豚性格','me')+`<section>${tile(member,85)}<h2>让豚豚怎么说话？</h2>
@@ -259,6 +260,7 @@ function render(){
 function openOrder(k){
  selected=k;location.hash='order/'+k
 }
+let pendingNickname=null,focusDraft=false;
 let privacyBack='me',prefsBack='me';
 async function visit(){
  if(!member)return;
@@ -296,7 +298,15 @@ async function visit(){
    page='11';history.replaceState(null,'','#11')
   }else return
  }finally{if(n===epoch){app.inert=false;app.removeAttribute('aria-busy')}}
- render();window.scrollTo(0,0);if(page==="thread")$("messages").scrollTop=$("messages").scrollHeight;
+ render();window.scrollTo(0,0);
+ if(page==='11'&&focusDraft){focusDraft=false;$('fields')?.scrollIntoView({block:'start'})}
+ if(page==='12'&&pendingNickname!==null){
+  const field=$('hideNick');field.checked=pendingNickname;
+  const line=field.closest('label');line.classList.add('settingFocus');
+  line.insertAdjacentHTML('afterend','<div class="settingAction"><b>待确认 · '+(pendingNickname?'隐藏':'公开')+'昵称</b><p>只修改昵称可见性，其他设置保持不变。</p>'+btn('applyNick','确认保存')+btn('discardNick','取消','','light')+'</div>');
+  pendingNickname=null;line.scrollIntoView({block:'center'})
+ }
+ if(page==="thread")$("messages").scrollTop=$("messages").scrollHeight;
  if(id&&(page==='16'||page==='moments'))$((page==='16'?'j':'p')+id)?.scrollIntoView({block:'start'})
 }
 async function boot(){
@@ -307,7 +317,8 @@ async function boot(){
 function showChat(person){
  const m=person?.author||member;
  const who=person?.id||'self';if(who!==chatKey){chat=[];chatKey=who}
- popup(m.nick+' · AI',`<div id="chat">${chat.map(([from,text])=>`<p class="${from}">${e(text)}</p>`).join('')||'<p>'+e(person?.caption||'需要帮忙，还是想看看订单到哪一步了？')+'</p>'}</div><form id="ask"><input id="askText" maxlength="160" aria-label="问豚豚" required placeholder="说点什么…"><button>发送</button></form>`);
+ popup(m.nick+' · AI',`<div id="chat">${chat.map(([from,text])=>`<p class="${from}">${e(text)}</p>`).join('')||'<p>'+e(person?.caption||'可以直接跟我说想请人带什么、几点送到、愿意付多少积分。也可以问我怎么接单、隐藏昵称、查账或联系人工。')+'</p>'}</div><form id="ask"><input id="askText" maxlength="160" aria-label="问豚豚" required placeholder="说点什么…"><button>发送</button></form>`);
+ if(!person)$('ask').insertAdjacentHTML('afterend','<div class="quickHelp">'+btn('helpAsk','如何接单','怎么接单','light')+btn('helpAsk','隐私设置','隐私怎么设置','light')+btn('helpAsk','使用指南','系统怎么用','light')+(simulated?'':btn('staffHelp','转人工','','light')+btn('staffVoice','语音客服','','light'))+'</div>');
  const form=$('ask'),input=$('askText'),send=form.querySelector('button');
  input.oninput=()=>{send.textContent='发送';$('chatStatus')?.remove()};
  form.onsubmit=async ev=>{
@@ -328,7 +339,21 @@ function showChat(person){
   }
   if(!form.isConnected||who!==chatKey)return;
   chat.push(['mine',text],['reply',r.reply]);chat=chat.slice(-30);
-  if(!sheet.open)return;showChat(person);
+  if(!sheet.open)return;
+  if(!person&&r.intent==='draft'){
+   question=text;draft=r;sheet.close();
+   if(page==='11'){render();refreshMap().catch(()=>{});$('fields')?.scrollIntoView({block:'start'})}
+   else{focusDraft=true;location.hash='11'}
+   if(!r.place)tell('请补充送货点，确认前不会发单');return
+  }
+  showChat(person);
+  if(r.intent==='manual')$('chat').insertAdjacentHTML('beforeend','<div class="quickHelp">'+r.topics.map(t=>btn('helpAsk',e(t),t,'light')).join('')+'</div>');
+  if(r.intent==='nickname')$('chat').insertAdjacentHTML('beforeend','<div class="settingAction">'+btn('goNick',r.hide?'去设置隐藏昵称':'去设置公开昵称',r.hide?'hide':'show')+'</div>');
+  if(r.intent==='guide')$('chat').insertAdjacentHTML('beforeend',link(r.route,e(r.label),'next'));
+  if(r.intent==='service'&&!simulated){
+   $('chat').insertAdjacentHTML('beforeend',btn(r.voice?'staffVoice':'staffHelp',r.voice?'准备拨打语音':'进入人工客服'));
+   $('chat').querySelector('[data-op^=staff]').draft=text.replace(/^(?:请|請)?(?:帮我|幫我|我要|我想)?(?:转人工|轉人工|联系人工|人工客服|找客服)[，,。：: ]*/,'').slice(0,100)
+  }
   if(r.approval)$('chat').insertAdjacentHTML('beforeend','<p>'+e(r.approval)+'需要你本人确认。核对前不会执行。</p>');
   if(r.intent==='draft')$('chat').insertAdjacentHTML('beforeend',btn('useDraft','核对任务卡'));
   const route=({wallet:['13','看积分'],progress:['orders','看订单'],history:['16','看日记'],credit:['14','看信用分'],consent:['12','隐私与授权'],safety:['12','隐私与授权'],share:['16','选择日记'],matching:['take','看看附近的求助']})[r.intent];
@@ -403,9 +428,20 @@ sheet.addEventListener('input',ev=>{
 });
 async function action(b){
  const {op,key:k}=b.dataset;
+ if(op==='helpAsk'){$('askText').value=k;$('ask').requestSubmit();return}
+ if(op==='goNick'){
+  pendingNickname=k==='hide';sheet.close();
+  if(page==='12')await visit();else location.hash='12';return
+ }
+ if(op==='applyNick'||op==='discardNick'){
+  if(op==='applyNick'){personal=await api('saveProfile',{hideNick:$('hideNick').checked});tell('已保存昵称显示设置')}
+  render();return
+ }
+ if(op==='staffVoice'||op==='staffHelp'){sheet.close();await window.serviceUI.open(op==='staffVoice',b.draft);return}
  if(op==='close'){sheet.close();return}
  if(op==='logout'&&simulated){parent.postMessage('end-preview',location.origin);return}
  if(op==='logout'){
+  window.serviceUI?.reset();
   if(!confirm('退出当前账号？'))return;
   await api(op);localStorage.removeItem(storage);location.replace('./');location.reload();return
  }
@@ -464,6 +500,7 @@ async function action(b){
   return
  }
  if(op==='dispatch'){
+  if(draft&&!$('place').value){$('place').focus();throw Error('请选择送货点，尚未发布')}
   if(!draft||!$('location').checked)throw Error('请确认要展示的资料和交接点');
   const show=showValues();const r=await api(op,{card:fields(),show,money:true,location:true,publishCard:true,hall:true,role:member.role,rev:s.rev});
   s=r;personal.show=show;draft=null;question='';openOrder(s.orders[0].id);return

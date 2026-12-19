@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const states={waiting:'等待接单',accepted:'等求助方确认',meeting:'约定已确认',delivered:'等待收货',disputed:'客服介入中',refunded:'已退回',paid:'已放款'};
-const tabs=['订单与客服','会员','刷分预警','识别规则','操作日志','校园地图','隐私防护'];
+const tabs=['订单与客服','会员','刷分预警','识别规则','操作日志','校园地图','隐私防护','客服工作台'];
 let campusFilter='';
 const time=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false});
 const row=(a,b,c='')=>'<div class="entry"><div class="fill"><strong>'+esc(a)+'</strong><small>'+esc(b)+'</small></div>'+c+'</div>';
@@ -13,6 +13,7 @@ const button=(op,label,k='',c='light')=>`<button class="${c}" data-op="${op}" da
 const list=(arr,empty='暂无记录')=>arr.join('')||'<p>'+empty+'</p>';
 const settings={repeat:'同向重复笔数（2–30）',hours:'同向统计小时数（1–168）',reverseMinutes:'双向满星窗口 · 分钟（1–180）',burst:'集中满星人数（2–30）',burstMinutes:'集中评价窗口 · 分钟（1–180）'};
 function clear(){
+ window.serviceUI?.reset();
  closePreview();
  measureSince=null;resetStream();
  clearInterval(poll);clearTimeout(idle);key=scope=picked=memberKey=search=filter='';view=summary=info=null;tab=0;virtual=false;combined=true;
@@ -101,7 +102,9 @@ function render(){
   html=section('今日拦截 · 北京时间',row('敏感内容', '私信、评论和订单留言在写入前过滤',badge((v.sensitive||0)+' 次'))+row('频率限制','单账号每分钟最多 15 次社交互动',badge((v.rate||0)+' 次'))+row('联系权限','拉黑、关闭接收或未授权的互动',badge((v.blocked||0)+' 次'))+row('当前屏蔽关系','双方不能互发私信、发起互聊或匹配新订单',badge((v.mutes||0)+' 条')))+section('客服可见范围','<p>这里只累计拦截次数，不保存被拦截的原文和身份。私聊协商仅展示脱敏协议事件。</p><p>订单纠纷可以核对当单对话、双方回报和交付证据。校园地图使用模拟地点，不读取手机 GPS。</p>')
  }
  const listTop=document.querySelector('.locationList')?.scrollTop||0;
+ if(tab===7)html=window.serviceUI.markup();
  $('board').innerHTML=html;
+ if(tab===7)window.serviceUI.refresh();
  if(tab===5){document.querySelector('.locationList').scrollTop=listTop;paintStream();$('events').dataset.listening='yes'}
  if($('find'))$('find').oninput=e=>{search=e.target.value;$('items').innerHTML=entries()};
  if($('filter'))$('filter').onchange=e=>{filter=e.target.value;$('items').innerHTML=entries()}
@@ -131,7 +134,7 @@ $('enter').onclick=()=>run(async()=>{
  key=account?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('tt-staff:'+account+':'+pass))),v=>v.toString(16).padStart(2,'0')).join(''):pass;
  await refresh();
  $('login').hidden=true;$('desk').hidden=$('logout').hidden=false;touch();
- clearInterval(poll);poll=setInterval(()=>{if(!document.hidden&&!document.activeElement?.matches('input,select,textarea')&&(tab<3||tab>=5))run(()=>refresh(false))},4000)
+ clearInterval(poll);poll=setInterval(()=>{if(!document.hidden&&!document.activeElement?.matches('input,select,textarea')&&(tab<3||tab===5||tab===6))run(()=>refresh(false))},4000)
 });
 $('access').onkeydown=e=>{if(e.key==='Enter')$('enter').click()};
 $('refresh').onclick=()=>run(refresh);$('logout').onclick=clear;window.addEventListener('pagehide',clear);
@@ -139,6 +142,12 @@ document.addEventListener('click',ev=>{
  touch();const b=ev.target.closest('[data-op]');if(!b)return;
  run(async()=>{
  const {op,key:id}=b.dataset;
+ if(tab===7&&window.serviceUI.active)throw Error('请先挂断通话');
+ if(op==='serviceOrder'){
+  info=await call('support');
+  if(!info.orders.some(o=>o.id===id))throw Error('工单已更新，请刷新');
+  pick(id);await refresh();return
+ }
  if(op==='simulate'){
   const m=info.members.find(m=>m.scope===id);
   if(!m||!confirm('以测试会员「'+m.nick+'」进入？操作将保存到当前测试环境，并记录在客服操作日志。'))return;

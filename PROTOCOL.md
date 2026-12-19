@@ -68,3 +68,10 @@ trace 仅限客服。默认返回最近 100 个事件，可用 ref 筛单、afte
 独立员工凭证访问 `api/manage`。support 和 get 查看订单、成员与日志，photo 查看交付照，ticket 整理争议。核实后提交理由与当前版本，选择 returnFunds 或 arbitrate。riskResolve 人工复核预警；policySave 修改检查阈值。会员身份不能调用上述管理操作。
 
 客服的 simulate 只接受已明确授权的测试会员，须再次确认。独立窗口持有短期凭证，不写入浏览器持久存储，不能恢复或复制账号。endSimulation 结束窗口；授权人可关闭 testSeat 撤销。客服操作日志区分模拟登录、操作请求和退出。对外 A2A 接口没有这些能力。
+
+## 站内客服（不是 A2A 对外接口）
+
+- 会员在 api/action 用 op=chat 获取操作指引：manual 为目录、guide 为入口、draft 为任务卡、nickname 为昵称显示预选、service 为人工入口。上述响应不等于授权。发布仍走 dispatch，昵称保存仍走 saveProfile。
+- 会员 op=help 只访问自身会话，不接受指定他人身份。客服在 api/manage 使用 op=helpStaff 和会话 ref。list 仅客服可用，返回会话及正在争议的订单。open、take、send、close 分别为请求接待、接入、发送、结束；read 返回最近 80 条。模拟登录不能请求人工服务。
+- ring 需要本人确认和设备标识。客服 answer 后，双方以 callId、设备标识及各自身份使用 audio 交换短帧。8 kHz 单声道，16 位 PCM，每帧 200 ms。每方向最多缓存五帧，过期帧不播放。通话只在单个进程的内存中存在，hang、45 秒未接或一端约 12 秒无心跳后结束。文本和状态记录不含音频。不是端到端加密电话或公网号码服务。
+- 介入工单直接引用争议订单；结束会话不会解除冻结。客服须在订单页另行裁决。详见[使用指南](HELP.md)。

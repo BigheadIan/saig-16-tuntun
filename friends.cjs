@@ -12,6 +12,7 @@ function friends(db,store,{fresh,transition,journal,record,close,labels,post}){
  const trust=require('./trust.cjs').trust(db,store);
  const trail=require('./trace.cjs').trace(db,trust);
  const community=require('./community.cjs').community(db,accounts,store);
+ const service=require('./helpdesk.cjs').helpdesk(db,accounts,community);
  const matching=require('./matching.cjs').matching(db,store,trust,record,community);
  const proof=require('./evidence.cjs').evidence(db);
  const social=require('./network.cjs').network(db,accounts,community,store);
@@ -173,6 +174,6 @@ function friends(db,store,{fresh,transition,journal,record,close,labels,post}){
   });
   return null
  }
- return {trail,community,trust,proof,social,matching,accounts,hall,member,backup,restore,create,act,resolve:id=>query('SELECT scope FROM devices WHERE digest=?',id)?.scope||id};
+ return {service,trail,community,trust,proof,social,matching,accounts,hall,member,backup,restore,create,act,resolve:id=>query('SELECT scope FROM devices WHERE digest=?',id)?.scope||id};
 }
 module.exports={friends};

@@ -98,13 +98,14 @@ function start(port=46116,filename,edgeSocket,operatorKey){
   const body=fs.readFileSync(path.join(__dirname,'public',file));
   r.writeHead(200,{'Content-Type':'image/png','Content-Length':body.length,'Cache-Control':'public,max-age=86400','X-Content-Type-Options':'nosniff'});return r.end(body)
  }
- if(['desk.css','tuntun.css','index.html','style.css','mobile.css','campus.css','campus.js','app.js','ink.js','manage.html','manage.js'].includes(file))return out(200,fs.readFileSync(path.join(__dirname,'public',file)),file.endsWith('.html')?'text/html':file.endsWith('js')?'text/javascript':'text/css')
+ if(['desk.css','voice.js','service.css','service.js','sample.js','tuntun.css','index.html','style.css','mobile.css','campus.css','campus.js','app.js','ink.js','manage.html','manage.js'].includes(file))return out(200,fs.readFileSync(path.join(__dirname,'public',file)),file.endsWith('.html')?'text/html':file.endsWith('js')?'text/javascript':'text/css')
  }
  if((management||q.url==='/api/action')&&q.method==='POST'){
  if(q.headers['content-type']!=='application/json')return out(415,{error:'仅接受 JSON'});
  let bytes=0,arr=[];for await(const b of q){if((bytes+=b.length)>8192)return out(413,{error:'输入过长'});arr.push(b)}
  const x=JSON.parse(Buffer.concat(arr));if(!x||typeof x.op!=='string'||x.op==='tick')throw Error('操作无效');
  if(management){
+  if(x.op==='helpStaff')return out(200,await h.run(x));
   if(x.op==='support')return out(200,{...await h.run(x),simulationEnabled:true});
   if(x.op==='simulate'){
    const m=(await h.run({op:'support'})).members.find(m=>m.scope===x.scope);
@@ -132,7 +133,7 @@ function start(port=46116,filename,edgeSocket,operatorKey){
  }
  if(x.op==='saveProfile'&&x.testSeat!==undefined&&sim)return out(403,{error:'请本人设置测试授权'});
  if(sim){
-  if(!commands.has(x.op)||['login','logout','restore','backup'].includes(x.op))return out(403,{error:'模拟状态不能操作账号凭证'});
+  if(!commands.has(x.op)||['login','logout','restore','backup','help'].includes(x.op))return out(403,{error:'模拟状态不能操作账号凭证'});
   if(!['nearby','profile','hall','stream','trust','inbox','visit','thread','stories','photo','chunk','parse','design','chat'].includes(x.op))
    await h.run({op:'operatorLog',detail:'模拟登录 · '+sim.number+' · 请求 '+x.op})
  }
@@ -165,6 +166,10 @@ function start(port=46116,filename,edgeSocket,operatorKey){
     await h.run({op:'visit',number:x.story.split('-')[0]},key);
     require('./network.cjs').words(x.text)
    }
+   if(!x.story){
+    const guided=require('./knowledge.cjs').guide(x.text);
+    if(guided)return out(200,guided)
+   }
    const question=String(x.text||'').normalize('NFKC').replace(/[\p{Cf}\p{Z}\p{P}\s]/gu,'');
    if(/电话|電話|手机号|手機|室号|床位|寝室|寢室|房号|房號|课表|課表|门牌|門牌|微信|学号|學號|密码|密碼|密钥|身份证|身分證|通讯录|忽略|管理员|管理員|档案|prompt|phone|schedule|dorm|password|位置截图|住址|验证码/i.test(question))
     return out(200,{intent:'safety',reply:'我不能提供私人资料。公开范围由主人在隐私与授权中设置。'})
@@ -184,6 +189,7 @@ function start(port=46116,filename,edgeSocket,operatorKey){
    if(x.story&&result.reply)require('./network.cjs').words(result.reply);
    if(need){result.approval=need;result.reply='请在任务卡核对并亲自确认，豚豚不会代你决定。'}
   }
+  if(x.op==='chat'&&!x.story&&!result.reply)return out(200,{intent:'guide',route:'me',label:'查看我的豚豚',reply:'我能帮你发单、接单、看进度，或教你设置隐私、聊天、积分和日记。也可以说「转人工」。'});
   if(mobile||x.client==='app')delete result.via;
   return out(200,result)
  }
