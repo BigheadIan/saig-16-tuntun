@@ -38,6 +38,14 @@ test('同单留言、双方回报、复核、共享边界和风控工单持久�
  }
  const v=await staff();a.equal(v.virtual.length,24);a.ok(v.orders.some(o=>o.virtual&&o.status==='disputed'));
  const ticket=v.cases.find(x=>x.origin==='member');a.equal(ticket.ids.length,3);
+ for(const id of ticket.ids){
+  const matches=v.orders.filter(o=>o.id===id);a.equal(matches.length,1);
+  const {review}=matches[0];a.equal(review.sender,(await run(0,'get')).member.number);
+  a.equal(review.recipient,(await run(1,'get')).member.number);
+  a.equal(review.ownerStars,5);a.equal(review.helperStars,4);
+  a.ok(review.closed);a.equal(review.place,'图书馆');a.equal(review.notes,undefined)
+ }
+ a.ok(v.orders.filter(o=>o.virtual).every(o=>!o.review));
  a.equal((await run(1,'trust')).mine.count,3);
  await staff('riskResolve',{id:ticket.id,result:'confirmed',confirm:true,note:'已回访双方'});
  a.equal((await run(1,'trust')).mine.count,0);a.equal((await run(1,'get')).balance,315);

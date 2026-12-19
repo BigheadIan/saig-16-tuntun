@@ -75,7 +75,7 @@ async function main(){
  await shot(D,'13-07','section:has(> h2:text-is("积分明细"))');
  await go(B,'14');await B.getByText('逐笔查看评分',{exact:true}).click();await shot(B,'14-02');
  await B.getByText('我的分数怎么算',{exact:true}).click();await shot(B,'14-03');
- await tab(2);await shot(D,'14-04');await tab(3);await shot(D,'14-05');
+ await tab(2);await D.locator('.riskEvidence summary').first().click();await shot(D,'14-04');await D.click('.rulesBox summary');await shot(D,'14-05');await D.click('.rulesBox summary');
  const diary=async n=>{
   await go(A,'16');await A.waitForSelector('.journal');await shot(A,'16-0'+n);
   assert.match(await A.locator('.journal p').first().innerText(),/轮问了/);

@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const states={waiting:'等待接单',accepted:'等求助方确认',meeting:'约定已确认',delivered:'等待收货',disputed:'客服介入中',refunded:'已退回',paid:'已放款'};
-const tabs=['订单与客服','会员','刷分预警','识别规则','操作日志','校园地图','隐私防护','客服工作台'];
+const tabs=['订单与客服','会员','刷分预警',null,'操作日志','校园地图','隐私防护','客服工作台'];
 let campusFilter='';
 const time=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false});
 const row=(a,b,c='')=>'<div class="entry"><div class="fill"><strong>'+esc(a)+'</strong><small>'+esc(b)+'</small></div>'+c+'</div>';
@@ -12,13 +12,16 @@ const at=t=>t?new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month
 const button=(op,label,k='',c='light')=>`<button class="${c}" data-op="${op}" data-key="${esc(k)}">${esc(label)}</button>`;
 const list=(arr,empty='暂无记录')=>arr.join('')||'<p>'+empty+'</p>';
 const settings={repeat:'同向重复笔数（2–30）',hours:'同向统计小时数（1–168）',reverseMinutes:'双向满星窗口 · 分钟（1–180）',burst:'集中满星人数（2–30）',burstMinutes:'集中评价窗口 · 分钟（1–180）'};
+let refreshing=false,dirty=false,revision=0;
+const drafts=new Map(),expanded=new Set();
 function clear(){
+ revision++;drafts.clear();expanded.clear();
  window.serviceUI?.reset();
  closePreview();
  measureSince=null;resetStream();
  clearInterval(poll);clearTimeout(idle);key=scope=picked=memberKey=search=filter='';view=summary=info=null;tab=0;virtual=false;combined=true;
  $('login').hidden=false;$('desk').hidden=$('logout').hidden=true;
- for(const id of ['board','records','notice','tabs','balance','totals'])$(id).replaceChildren();
+ for(const id of ['board','records','notice','tabs','lastSync','totals'])$(id).replaceChildren();
  $('lightbox')?.remove()
 }
 function touch(){clearTimeout(idle);if(key)idle=setTimeout(clear,900000)}
@@ -29,7 +32,7 @@ async function call(op,fields={}){
  if(!r.ok){if(r.status===403)clear();throw Error(r.status===403?'账号或密码不正确':v.error)}return v
 }
 async function run(fn){
- if(busy)return;busy=true;$('notice').textContent='';$('space').disabled=true;$('board').inert=$('tabs').inert=true;
+ if(busy)return;revision++;busy=true;$('notice').textContent='';$('space').disabled=true;$('board').inert=$('tabs').inert=true;
  try{await fn()}catch(e){$('notice').textContent=e.message}finally{busy=false;$('space').disabled=false;$('board').inert=$('tabs').inert=false}
 }
 function pick(id){
@@ -39,17 +42,22 @@ function pick(id){
 const allPeople=()=>[...info.members,...info.virtual];
 const lookup=id=>allPeople().find(m=>m.number===id||m.id===id)?.nick||id;
 const face=m=>'<div class="chip">'+window.riverArt('mini','idle',m.role,m.look)+'</div>';
+function visibleOrders(){
+ return info.orders.filter(o=>(combined||!!o.virtual===virtual)&&(!filter||o.status===filter))
+  .sort((a,b)=>Number(a.virtual)-Number(b.virtual)||Number(b.status==='disputed')-Number(a.status==='disputed'));
+}
 function entries(){
  const people=combined?allPeople():virtual?info.virtual:info.members;
- const orders=info.orders.filter(o=>(combined||!!o.virtual===virtual)&&(!filter||o.status===filter)).sort((a,b)=>Number(b.status==='disputed')-Number(a.status==='disputed'));
+ const orders=visibleOrders();
  const q=search.trim().toLowerCase();
- if(tab===0)return list(orders.filter(o=>[o.id,o.from,o.to,o.item].join(' ').toLowerCase().includes(q)).map(o=>`<button data-op="order" data-key="${o.id}" class="record ${o.id===picked?'chosen':''}"><b>${esc(o.item)} · ${o.amount} 分</b>${badge(states[o.status])}<small>${esc(o.from)} → ${esc(o.to||'等接单')}</small><small>${o.id} · ${at(o.at)}</small></button>`),'没有符合条件的订单');
- return list(people.filter(m=>[m.nick,m.number||m.id].join(' ').toLowerCase().includes(q)).map(m=>`<button data-op="member" data-key="${m.scope}" class="record ${m.scope===memberKey?'chosen':''}">${face(m)}<b>${esc(m.nick)}${info.simulationEnabled&&m.testSeat?' · 可模拟':''}</b>${badge(m.score+' 分')}<small>${m.number||'V'+m.id} · 已完成 ${m.done} 单</small></button>`))
+ if(tab===0)return list(orders.filter(o=>[o.id,o.from,o.to,o.item].join(' ').toLowerCase().includes(q)).map(o=>`<button data-op="order" data-key="${o.id}" class="record ${o.id===picked?'chosen':''}"><b>${esc(o.item)} · ${o.amount} 积分</b>${badge(states[o.status])}<small>${esc(o.from)} → ${esc(o.to||'等接单')}</small><small>${o.virtual?'<em>预置</em>':'<em class="memberLabel">会员</em>'} ${esc(o.id)} · ${at(o.at)}</small></button>`),'没有符合条件的订单');
+ return list(people.filter(m=>[m.nick,m.number||m.id].join(' ').toLowerCase().includes(q)).map(m=>`<button data-op="member" data-key="${m.scope}" class="record ${m.scope===memberKey?'chosen':''}">${face(m)}<b>${esc(m.nick)}${info.simulationEnabled&&m.testSeat?' · 可模拟':''}</b>${badge('信用分 '+m.score)}<small>${m.number||'V'+m.id} · 已完成 ${m.done} 单</small></button>`))
 }
 function detail(){
  const o=view?.orders.find(o=>o.id===picked);
  if(!o)return section('交接与记录','选择一笔订单查看履约进度。');
  const live=o.status==='disputed',v=view;
+ const source=o.virtual?'预置演示单 · V'+v.classmate+' 是预置同学编号，横线后是样例序号。仅用于演示，不计入会员待办。':'会员订单 · 积分是本单报酬，不是信用分或评价星级。';
  const lines=v.audit.filter(r=>r.id===o.id&&!r.text.includes('留言：')).reverse().map(r=>row(r.text,at(r.at)));
  const proof=o.proof?button('photo','查看交付照',o.id):'尚未上传';
  const steps=section('交接核实　'+badge(states[o.status]),(o.trip?row(o.trip.stop==='pickup'?'前往取货点':'抵达送货点',o.trip.place+' · '+at(o.trip.at)):'')+row('求助人回报到场',at(o.arrivals?.owner))+row('接单人回报到场',at(o.arrivals?.peer))+row('交付照',o.proof?at(o.proof):'仅订单双方与客服可查看',proof)+'<p>到场由本人回报，不代表已验证定位或完成交接。</p>');
@@ -58,15 +66,15 @@ function detail(){
   row('代理询问',(o.routes||[]).filter(r=>r.attempts||r.batch.length).length+' 轮 · '+(o.routes||[]).reduce((sum,r)=>sum+(r.attempts??r.batch.length),0)+' 位候选')+
   row('交接核对',new Set((o.notes||[]).filter(n=>n.agent&&n.a2a).map(n=>n.a2a.contextId)).size+' 次 · '+(o.trip?.stop==='dropoff'?'已回报抵达':'无送达点回报'))+
   row('结案',states[o.status]+(o.issue?' · 客服介入':''))+'<small>仅列本单事实，不展示私人日记、私信或分享权限。</small>'):'';
- const rpc=(o.routes||[]).map(r=>'<h3>第 '+r.round+' 轮 · '+at(r.at)+'</h3>'+list(r.batch.map(m=>row(m.nick+' · '+m.points+' 分',(m.distance!=null?'步行 '+m.distance+' 米 · ':'')+m.reason+' · '+m.a2a.method+' · '+m.a2a.elapsed+' ms · '+m.a2a.response)),'等待新同学上线')).join('');
- return `<div class="caseHead"><h2>${esc(o.card.item||o.card.task)} · ${o.card.amount} 分</h2><p>${o.id}　${o.card.pickup?esc(o.card.pickup)+' → ':''}${esc(o.card.place)}　${o.card.time}</p></div><div class="split"><div>${recap}${inkStage(v,o)}${ticket}</div><div>${steps}${section('订单聊天',list((o.notes||[]).map(n=>row(((n.side==='owner'?o.sender:o.recipient)?.nick||'同学')+(n.agent?' · 豚豚':'')+'　'+at(n.at),n.text||'聊天图片',n.image?button('photo','查看聊天图片',n.image):''))))}${section('事件日志',list(lines))}</div></div>${section('积分明细',list(v.ledger.filter(a=>a.id===o.id).map(a=>row(a.why,at(a.at),badge(a.n+' 分')))))}${rpc?section('代理协商 · A2A 1.0',rpc):''}`
+ const rpc=(o.routes||[]).map(r=>'<h3>第 '+r.round+' 轮 · '+at(r.at)+'</h3>'+list(r.batch.map(m=>row(m.nick+' · 匹配分 '+m.points,(m.distance!=null?'步行 '+m.distance+' 米 · ':'')+m.reason+' · '+m.a2a.method+' · '+m.a2a.elapsed+' ms · '+m.a2a.response)),'等待新同学上线')).join('');
+ return `<div class="caseHead"><h2>${esc(o.card.item||o.card.task)} · 报酬 ${o.card.amount} 积分</h2><p>单号 ${esc(o.id)}　${o.card.pickup?esc(o.card.pickup)+' → ':''}${esc(o.card.place)}　${o.card.time}</p><small class="sourceNote">${esc(source)}</small></div><div class="split"><div>${recap}${inkStage(v,o)}${ticket}</div><div>${steps}${section('订单聊天',list((o.notes||[]).map(n=>row(((n.side==='owner'?o.sender:o.recipient)?.nick||'同学')+(n.agent?' · 豚豚':'')+'　'+at(n.at),n.text||'聊天图片',n.image?button('photo','查看聊天图片',n.image):''))))}${section('事件日志',list(lines))}</div></div>${section('积分明细',list(v.ledger.filter(a=>a.id===o.id).map(a=>row(a.why,at(a.at),badge(a.n+' 积分')))))}${rpc?section('代理协商 · A2A 1.0',rpc):''}`
 }
 function memberDetail(){
  const m=allPeople().find(x=>x.scope===memberKey);
  if(!m||!view)return section('会员档案','选择一位会员查看资料。');
- const orders=info.orders.filter(o=>o.scope===m.scope||o.to===m.nick&&!!o.virtual===virtual);
+ const orders=info.orders.filter(o=>o.scope===m.scope||(virtual?o.virtual&&o.to===m.nick:o.recipient===m.number));
  const v=view;
- return section(esc(m.nick)+'　'+badge(virtual?'预置记录':'会员'),face(m)+(!virtual&&info.simulationEnabled?(m.testSeat?button('simulate','模拟登录',m.scope,''):'<small>尚未授权模拟登录。会员可在「隐私与授权 → 测试授权」开启。</small>'):'')+row('豚豚号',m.number||'V'+m.id)+row('当前校内位置',m.location)+row('常去地点 / 擅长任务',(m.areas?.join('、')||m.area||'不限')+' / '+(Array.isArray(m.likes)?m.likes.join('、')||'不限':m.likes||'不限'))+row('信用分 '+m.score,'完成 '+m.done+' / '+m.total+' · 平均星级 '+(m.stars||'暂无'))+row('可用 '+v.balance+' 分','冻结 '+v.held+' 分')+row(virtual?'接单时段':'最近活跃',virtual?m.from+'–'+m.to+' 时':at(m.seen)))+
+ return section(esc(m.nick)+'　'+badge(virtual?'预置记录':'会员'),face(m)+(!virtual&&info.simulationEnabled?(m.testSeat?button('simulate','模拟登录',m.scope,''):'<small>尚未授权模拟登录。会员可在「隐私与授权 → 测试授权」开启。</small>'):'')+row('豚豚号',m.number||'V'+m.id)+row('当前校内位置',m.location)+row('常去地点 / 擅长任务',(m.areas?.join('、')||m.area||'不限')+' / '+(Array.isArray(m.likes)?m.likes.join('、')||'不限':m.likes||'不限'))+row('信用分 '+m.score,'完成 '+m.done+' / '+m.total+' · 平均星级 '+(m.stars||'暂无'))+row('可用 '+v.balance+' 积分','冻结 '+v.held+' 积分')+row(virtual?'接单时段':'最近活跃',virtual?m.from+'–'+m.to+' 时':at(m.seen)))+
  section('相关订单',list(orders.map(o=>row(o.id+' · '+o.item,states[o.status],button('order','查看',o.id)))))+
  section('账户日志',list(v.audit.slice(-40).reverse().map(a=>row(a.text,at(a.at)))))+
  (virtual?section('历史履约记录',list(m.recent.map(a=>row(a.id+' · '+lookup(a.from)+' → '+lookup(a.to),states[a.status],badge((a.stars||'—')+' 星'))))):'')
@@ -86,15 +94,88 @@ function campusDesk(){
  <div class="row between"><h2>${esc(campusFilter||'全部位置')} · ${here.length}</h2>${button('allPlaces','全部地点')}</div>
  <p>点地图上的地点筛选，点同学查看详情。</p><div class="locationList">${list(cards,'目前没有豚豚在这里')}</div></section></div>`
 }
+function counters(data){
+ const rows=[];
+ for(const demo of [false,true]){
+  if(tab<=2&&!combined&&virtual!==demo)continue;
+  const orders=data.orders.filter(o=>!!o.virtual===demo);
+  const cases=data.cases.filter(c=>(c.origin==='virtual')===demo&&c.status==='pending');
+  const disputes=orders.filter(o=>o.status==='disputed').length;
+  rows.push(`<div class="countRow ${demo?'samples':'members'}">
+   <strong>${demo?'预置演示':'会员记录'}</strong>
+   <span><b>${(demo?data.virtual:data.members).length}</b> 位${demo?'预置同学':'注册会员'}</span>
+   <span><b>${orders.length}</b> 笔订单</span>
+   <span><b>${disputes}</b> 笔争议处理中</span>
+   <span><b>${cases.length}</b> 条预警待复核</span></div>`)
+ }
+ $('totals').innerHTML=rows.join('');
+ $('lastSync').textContent='每 4 秒更新 · '+time(Date.now())+' 已同步';
+}
+function remember(){
+ for(const d of document.querySelectorAll('#board details[data-keep]')){
+  if(d.open)expanded.add(d.dataset.keep);else expanded.delete(d.dataset.keep)
+ }
+}
+function ruleBox(){
+ const cfg=info.policy;
+ return `<details class="rulesBox" data-keep="policy">
+  <summary>识别规则设置 <span>同向 ${cfg.hours} 小时内 ${cfg.repeat} 笔　·　双向满星 ${cfg.reverseMinutes} 分钟　·　集中满星 ${cfg.burstMinutes} 分钟内 ${cfg.burst} 人</span></summary>
+  <p>保存后按新规则复查会员已放款订单。预置样本使用固定规则，已处理工单保留原结论。</p>
+  <div class="ruleFields">${Object.entries(settings).map(([k,label])=>'<label>'+label+'<input type="number" id="'+k+'" value="'+cfg[k]+'"></label>').join('')}</div>
+  ${button('policySave','保存并检查','','')}
+ </details>`
+}
+function evidence(c,orders){
+ const demo=c.origin==='virtual';
+ const person=n=>esc(lookup(n))+' <small>'+esc(demo?'V'+n:n)+'</small>';
+ const rows=c.rows.slice().sort((a,b)=>b.at-a.at).map(r=>{
+  const from=r.owner??r.from,to=r.peer??r.to;
+  const o=orders.get(r.id),v=o?.review;
+  const forward=v?.sender===from,dimensions=forward?v?.ownerDetail:v?.helperDetail;
+  const other=forward?v?.helperStars:v?.ownerStars;
+  const order=o?`<strong>${esc(o.item)} · ${o.amount} 积分</strong><small>${esc(o.from)} → ${esc(o.to)}</small>
+   <small>${esc([v?.pickup,v?.place].filter(Boolean).join(' → '))} ${esc(v?.time)}</small>`:'';
+  const state=states[o?.status||r.status||r.state]||'无状态记录';
+  return `<tr><td><b>${esc(r.id)}</b><small>${o?'发单 '+at(o.at):'记录 '+at(r.at)}</small>
+   ${v?.closed?'<small>结算 '+at(v.closed)+'</small>':''}</td>
+   ${demo?'':'<td>'+order+'</td>'}
+   <td>${person(from)}</td><td>${person(to)}</td>
+   <td><strong>${esc(r.stars)} 星</strong>${dimensions?'<small>守约 / 沟通 / 守时：'+esc(dimensions.join(' / '))+'</small>':''}
+   ${v?'<small>对方回评：'+(other?esc(other)+' 星':'未评价')+'</small>':''}</td>
+   <td>${esc(state)}${o?'<div>'+button('order','查看原单',o.id)+'</div>':''}</td></tr>`
+ }).join('');
+ return `<details class="riskEvidence" data-keep="${esc(c.id)}"><summary>交易记录 · ${c.rows.length} 笔</summary>
+  <div class="evidenceScroll"><table><thead><tr><th>单号与时间</th>${demo?'':'<th>报酬与交接 · 求助人 → 接单人</th>'}<th>评价人</th><th>被评价人</th><th>命中评价</th><th>履约状态</th></tr></thead><tbody>${rows}</tbody></table></div>
+  ${demo?'<small>H 开头的是预置历史样本，仅保留时间、履约状态、评价双方和星级，没有对应的会员订单或积分流水。</small>':''}
+ </details>`
+}
+function riskPanel(){
+ const orders=new Map(info.orders.filter(o=>!o.virtual).map(o=>[o.id,o]));
+ const cases=info.cases.filter(c=>combined||(c.origin==='virtual')===virtual)
+  .sort((a,b)=>Number(b.status==='pending')-Number(a.status==='pending')||Number(a.origin==='virtual')-Number(b.origin==='virtual'));
+ return section('刷分预警',ruleBox()+'<div class="riskLead"><h3>预警工单</h3><small>确认异常后，相关评价不计入星级，履约记录与积分不变。</small></div>'+
+  list(cases.map(c=>{
+   const times=c.rows.map(r=>r.at),n=new Set(c.rows.map(r=>r.owner??r.from)).size;
+   const span=Math.round((Math.max(...times)-Math.min(...times))/60000);
+   const pending=c.status==='pending',demo=c.origin==='virtual';
+   return `<div class="risk" id="risk-${esc(c.id)}">
+    <div class="row between"><h3>${esc(c.kind)}　${badge(({pending:'待复核',confirmed:'已确认异常',cleared:'已排除'})[c.status])}</h3>
+    <small>${demo?'预置样本':'会员记录'} · 工单 ${esc(c.id)} · ${at(c.at)}</small></div>
+    <p>涉及 ${n} 位评价人，${c.rows.length} 笔交易，记录间隔${span?'约 '+span+' 分钟':'不足 1 分钟'}。</p>
+    ${evidence(c,orders)}
+    ${pending?'<div class="riskActions"><input id="note'+esc(c.id)+'" aria-label="复核依据" maxlength="160" placeholder="填写复核依据">'+button('cleared','排除异常',c.id)+button('confirmed','确认异常',c.id,'warn')+'</div>':'<p>复核依据：'+esc(c.note)+' · '+at(c.decided)+'</p>'}
+   </div>`
+  }),'当前范围没有预警工单。'))
+}
 function render(){
- $('tabs').innerHTML=tabs.map((label,i)=>button('tab',label,i,i===tab?'':'light')).join('');
- const orders=info.orders.filter(o=>!o.virtual),pending=info.cases.filter(r=>r.origin==='member'&&r.status==='pending');
- $('totals').textContent=info.members.length+' 位会员　'+orders.filter(o=>o.status==='disputed').length+' 笔争议　'+pending.length+' 条预警';
+ remember();
+ const listScroll=$('items')?.scrollTop||0;
+ $('tabs').innerHTML=tabs.map((label,i)=>label?button('tab',label,i,i===tab?'':'light'):'').join('');
+ counters(info);
  $('space').hidden=tab>2;$('space').value=combined?'all':virtual?'ai':'real';
  let html='';
  if(tab<=1)html=`<div class="deskGrid"><section><input id="find" aria-label="搜索" placeholder="${tab?'昵称或豚豚号':'昵称、单号或物品'}" value="${esc(search)}">${tab?'':'<select id="filter"><option value="">全部订单</option>'+Object.entries(states).map(([k,v])=>'<option value="'+k+'" '+(k===filter?'selected':'')+'>'+v+'</option>').join('')+'</select>'}<div id="items">${entries()}</div></section><div>${tab?memberDetail():detail()}</div></div>`;
- if(tab===2)html=section('预警工单','<p>预警只提示核查。确认异常后，相关评价不再计分，不扣积分。</p>'+list(info.cases.filter(c=>combined||(c.origin==='virtual')===virtual).map(c=>`<div class="risk"><h3>${esc(c.kind)} · ${c.id} ${badge(({pending:'待复核',confirmed:'已确认异常',cleared:'已排除'})[c.status])}</h3>${c.rows.map(o=>row(o.id+'　'+lookup(o.owner||o.from)+' → '+lookup(o.peer||o.to),at(o.at)+' · '+o.stars+' 星',o.owner?button('order','核查',o.id):'')).join('')}${c.status==='pending'?'<input id="note'+c.id+'" maxlength="160" placeholder="复核依据">'+button('cleared','排除异常',c.id)+button('confirmed','确认异常',c.id,'warn'):'<p>'+esc(c.note)+' · '+at(c.decided)+'</p>'}</div>`)));
- if(tab===3)html=section('自动预警规则','<p>针对会员的已放款评价，保存后复查历史记录。已裁定的工单保留结论。</p>'+Object.entries(settings).map(([k,label])=>'<label>'+label+'<input type="number" id="'+k+'" value="'+info.policy[k]+'"></label>').join('')+button('policySave','保存并检查','',''));
+ if(tab===2)html=riskPanel();
  if(tab===4)html=section('客服操作日志',list(info.log.map(l=>row(l.detail,at(l.at)))));
  if(tab===5)html=campusDesk();
  if(tab===6){
@@ -104,20 +185,43 @@ function render(){
  const listTop=document.querySelector('.locationList')?.scrollTop||0;
  if(tab===7)html=window.serviceUI.markup();
  $('board').innerHTML=html;
+ if($('items'))$('items').scrollTop=listScroll;
+ for(const d of document.querySelectorAll('#board details[data-keep]'))d.open=expanded.has(d.dataset.keep);
+ for(const input of document.querySelectorAll('#board input[id]')){
+  const k=input.id==='reason'?'reason:'+picked:input.id;
+  if(k==='find'||tab===7)continue;
+  if(drafts.has(k))input.value=drafts.get(k);
+  input.oninput=()=>drafts.set(k,input.value)
+ }
  if(tab===7)window.serviceUI.refresh();
  if(tab===5){document.querySelector('.locationList').scrollTop=listTop;paintStream();$('events').dataset.listening='yes'}
  if($('find'))$('find').oninput=e=>{search=e.target.value;$('items').innerHTML=entries()};
- if($('filter'))$('filter').onchange=e=>{filter=e.target.value;$('items').innerHTML=entries()}
+ if($('filter'))$('filter').onchange=e=>run(async()=>{
+  filter=e.target.value;scope=picked='';view=summary=null;await refresh()
+ })
 }
 async function refresh(force=true){
  if(tab===5&&force)await readStream();
+ const seq=revision;
  const latest=await call('support');
+ if(seq!==revision)return;
+ counters(latest);
+ // Update the counts without replacing the active chat, input, or call controls.
+ if(tab===7&&$('careQueue')){info=latest;window.serviceUI.refresh();return}
+ if(!force&&document.activeElement?.matches('#board input,#board textarea'))return;
  const old=JSON.stringify(info);info=latest;
- if(!scope&&tab===0){const rows=info.orders.filter(o=>combined||!!o.virtual===virtual);const first=rows.find(o=>o.status==='disputed')||rows[0];if(first)pick(first.id)}
+ if(tab===0&&(!scope||filter&&!visibleOrders().some(o=>o.id===picked))){
+  const q=search.trim().toLowerCase();
+  const first=visibleOrders().find(o=>[o.id,o.from,o.to,o.item].join(' ').toLowerCase().includes(q));
+  if(first)pick(first.id);else{scope=picked='';view=summary=null}
+ }
  if(tab===1&&!memberKey){memberKey=(combined?allPeople():virtual?info.virtual:info.members)[0]?.scope;scope=memberKey;virtual=info.virtual.some(m=>m.scope===memberKey)}
- const prev=view?.rev;if(scope&&tab<=1)view=await call('get',{scope});
- if(force||prev!==view?.rev||old!==JSON.stringify(info)){
-  if(!force&&document.activeElement?.matches('input,select,textarea'))return;
+ const prev=view?.rev;if(scope&&tab<=1){
+  const current=await call('get',{scope});if(seq!==revision)return;view=current
+ }
+ if(force||dirty||prev!==view?.rev||old!==JSON.stringify(info)){
+  dirty=false;
+  if(!force&&document.activeElement?.matches('#board input,#board textarea')){dirty=true;return}
   const events=$('events'),layer=document.querySelector('.flight'),signal=$('signal')?.textContent;
   render();
   if(!force&&tab===5&&events){
@@ -126,7 +230,7 @@ async function refresh(force=true){
   }
  }
 }
-$('space').innerHTML='<option value="all">全部同学</option><option value="real">会员记录</option><option value="ai">预置记录</option>';
+$('space').innerHTML='<option value="all">全部来源</option><option value="real">会员记录</option><option value="ai">预置演示</option>';
 $('space').onchange=()=>run(async()=>{combined=$('space').value==='all';virtual=$('space').value==='ai';scope=memberKey=picked=search=filter='';view=summary=null;await refresh()});
 $('enter').onclick=()=>run(async()=>{
  const account=$('operator').value.trim(),pass=$('access').value.trim();$('access').value='';
@@ -134,8 +238,14 @@ $('enter').onclick=()=>run(async()=>{
  key=account?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('tt-staff:'+account+':'+pass))),v=>v.toString(16).padStart(2,'0')).join(''):pass;
  await refresh();
  $('login').hidden=true;$('desk').hidden=$('logout').hidden=false;touch();
- clearInterval(poll);poll=setInterval(()=>{if(!document.hidden&&!document.activeElement?.matches('input,select,textarea')&&(tab<3||tab===5||tab===6))run(()=>refresh(false))},4000)
+ clearInterval(poll);poll=setInterval(syncDesk,4000)
 });
+async function syncDesk(){
+ if(document.hidden||!key||busy||refreshing)return;
+ refreshing=true;
+ try{await refresh(false)}catch{if(key)$('lastSync').textContent='同步失败，正在重试'}finally{refreshing=false}
+}
+document.addEventListener('visibilitychange',syncDesk);
 $('access').onkeydown=e=>{if(e.key==='Enter')$('enter').click()};
 $('refresh').onclick=()=>run(refresh);$('logout').onclick=clear;window.addEventListener('pagehide',clear);
 document.addEventListener('click',ev=>{
@@ -188,9 +298,9 @@ document.addEventListener('click',ev=>{
   campusFilter=campusFilter===point?'':point;render();document.querySelector('.locationList').scrollTop=0;return
  }
  if(op==='locate'){tab=1;combined=true;memberKey=scope=id;virtual=info.virtual.some(m=>m.scope===id);view=null;search=''}
- if(op==='tab'){resetStream();campusFilter='';tab=+id;search=filter=scope=picked=memberKey='';summary=view=null}
+ if(op==='tab'){if(+id===tab)return;resetStream();campusFilter='';tab=+id;search=filter=scope=picked=memberKey='';summary=view=null}
  if(op==='member'){memberKey=scope=id;virtual=info.virtual.some(m=>m.scope===memberKey);view=null}
- if(op==='order'){pick(id);scrollTo(0,0)}
+ if(op==='order'){if(tab!==0)search=filter='';pick(id);scrollTo(0,0)}
  if(op==='photo'){
   const v=await call('photo',{scope,id:picked,image:id===picked?undefined:id});const d=document.createElement('dialog');d.id='lightbox';
   d.innerHTML='<button>关闭</button><img alt="交付照" src="'+v.image+'">';document.body.append(d);d.onclick=()=>{d.close();d.remove()};d.showModal();return
@@ -199,16 +309,16 @@ document.addEventListener('click',ev=>{
  if(op==='arbitrate'||op==='returnFunds'){
   const reason=$('reason').value.trim();if(reason.length<2)throw Error('请填写处理依据');
   if(!confirm('确认 '+id+' '+b.textContent+'？'))return;
-  await call(op,{scope,id,reason,confirm:true,rev:view.rev});summary=null
+  await call(op,{scope,id,reason,confirm:true,rev:view.rev});drafts.delete('reason:'+id);summary=null
  }
  if(op==='cleared'||op==='confirmed'){
   const note=$('note'+id).value;if(!confirm('确认提交复核结论？'))return;
-  await call('riskResolve',{id,note,confirm:true,result:op})
+  await call('riskResolve',{id,note,confirm:true,result:op});drafts.delete('note'+id)
  }
  if(op==='policySave'){
   const policy=Object.fromEntries(Object.keys(settings).map(k=>[k,+$(k).value]));
   if(!confirm('保存规则并重新检测？'))return;
-  await call('policySave',{policy,confirm:true})
+  await call('policySave',{policy,confirm:true});for(const k of Object.keys(settings))drafts.delete(k);$('notice').textContent='识别规则已保存，会员历史记录已复查。'
  }
  await refresh()
  })

@@ -42,3 +42,37 @@ body{background:#eef5f3}main,.bar{max-width:1560px}#tabs{display:flex;gap:6px;fl
 #simulation::backdrop{background:#092a31ad}
 #simulation iframe{border:none;border-radius:15px;display:block;width:min(390px,82vw);height:min(844px,100dvh - 150px);margin-top:10px}
 #simulation small{font-size:13px}
+
+/* Membership activity and seeded exercises have separate queues. */
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0}
+#totals{display:grid;flex:1;gap:6px;min-width:0}
+.countRow{display:grid;grid-template-columns:1.1fr 1.25fr 1.05fr 1.42fr 1.42fr;align-items:center;gap:10px;padding:8px 18px;background:#fff;border:1px solid #dce6df;border-radius:14px;font-size:15px}
+.countRow span{border-left:1px solid #dce9e5;padding-left:18px}
+.countRow b{font-size:20px;font-variant-numeric:tabular-nums;color:#05685b}
+.countRow.samples{background:#f9fbfa;color:#56716e;font-size:14px}
+.samples b{color:#516d69;font-size:17px}
+.updates{text-align:right}.updates select{min-width:136px}.updates button{min-width:76px}
+#lastSync{font-size:13px;color:#406d68;font-variant-numeric:tabular-nums}
+.record em{font-size:12px;font-style:normal;background:#edf0f0;color:#4f6766;padding:3px 6px;border-radius:7px}
+.record .memberLabel{background:#dbf4ed;color:#026454}
+.sourceNote{margin-top:5px}.rulesBox,.riskEvidence{border:1px solid #d1e5df;border-radius:14px;background:#f7fbfa}
+.rulesBox>summary,.riskEvidence>summary{color:#06695f;padding:12px 16px;cursor:pointer;font-size:16px;font-weight:700}
+.rulesBox summary span{margin-left:18px;color:#4b6966;font-size:14px;font-weight:500}
+.rulesBox[open],.riskEvidence[open]{padding-bottom:14px}
+.rulesBox>p,.rulesBox>button,.riskEvidence>small{margin:0 16px}
+.ruleFields{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));padding:4px 16px}
+.riskLead{display:flex;align-items:baseline;gap:20px;flex-wrap:wrap;margin:20px 0 9px}
+.risk{padding:18px 0}.risk p{font-size:15px;color:#45635f;margin:6px 0}
+.riskEvidence{background:white;margin-top:12px}
+.riskEvidence summary{background:#eff8f6;border-radius:14px}
+.riskEvidence[open] summary{border-radius:14px 14px 0 0}
+.evidenceScroll{overflow:auto;max-height:420px;margin-bottom:7px}
+.evidenceScroll table{width:100%;border-collapse:collapse;min-width:805px;font-size:15px}
+.evidenceScroll td,.evidenceScroll th{padding:10px 16px;text-align:left;border-bottom:1px solid #e3eeeb}
+.evidenceScroll th{position:sticky;top:0;background:#fafcfb;color:#376059;font-size:14px}
+.evidenceScroll small{font-size:13px;color:#55706b}
+.evidenceScroll button{font-size:13px;padding:5px 10px}
+.riskActions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.riskActions input{flex:1;min-width:195px}.riskActions button{margin:0}
+@media(max-width:1150px){.top{flex-wrap:wrap}#totals{flex-basis:100%}.updates{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.top .updates .row{width:auto}.countRow span{padding-left:8px}}
+@media(max-width:780px){.countRow{grid-template-columns:1fr 1fr;font-size:13px;gap:5px;padding:8px}.countRow strong{grid-column:1/-1}.countRow span{padding:0;border:none}.countRow b{font-size:16px}.rulesBox summary span{display:block;margin:6px 0 0}.riskLead{gap:6px}}

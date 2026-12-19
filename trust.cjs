@@ -124,9 +124,17 @@ function trust(db,store){
   const members=roster(),scores=sampleScores(),virtual=require('./classmates.cjs').profiles().map((m,i)=>({...m,...scores[i],location:campus.sampleLocation(i)}));
   for(const m of members)m.testSeat=store.friends.community.settings(m).testSeat===true;
   const cases=all("SELECT * FROM risk ORDER BY status='pending' DESC,at DESC").map(({body,...r})=>({...r,...JSON.parse(body)}));
+  // Index only the member orders referenced by review tickets. A risk row's
+  // owner/peer are the rating direction, not necessarily the ordering parties.
+  const flagged=new Set(cases.filter(c=>c.origin==='member').flatMap(c=>c.ids));
   const orders=[];
   for(const {scope,body} of all('SELECT scope,body FROM previews WHERE orders>0 ORDER BY updated DESC')){
-   for(const o of JSON.parse(body).orders)if(o.side==='owner'||o.virtual)orders.push({virtual:!!o.virtual,scope,id:o.id,at:o.at,status:o.status,from:o.sender?.nick||virtual.find(m=>m.scope===scope)?.name,to:o.recipient?.nick||people.find(u=>u.id===o.helper)?.name,item:o.card.item||o.card.task,amount:o.card.amount,trip:o.trip,recipient:o.recipient?.number,arrivals:o.arrivals,proof:o.proof,issue:o.issue})
+   for(const o of JSON.parse(body).orders)if(o.side==='owner'||o.virtual)orders.push({virtual:!!o.virtual,scope,id:o.id,at:o.at,status:o.status,from:o.sender?.nick||virtual.find(m=>m.scope===scope)?.name,to:o.recipient?.nick||people.find(u=>u.id===o.helper)?.name,item:o.card.item||o.card.task,amount:o.card.amount,
+    ...(flagged.has(o.id)?{review:{
+     pickup:o.card.pickup,place:o.card.place,time:o.card.time,closed:o.closed,
+     sender:o.sender?.number,recipient:o.recipient?.number,
+     ownerStars:o.ownerStars,helperStars:o.helperStars,ownerDetail:o.ownerStarsDetail,helperDetail:o.helperStarsDetail
+    }}:{}),trip:o.trip,recipient:o.recipient?.number,arrivals:o.arrivals,proof:o.proof,issue:o.issue})
   }
   return {safety:store.friends.trail.safety(t),campus:campus.layout('食堂'),members,virtual,orders:orders.sort((a,b)=>b.at-a.at),cases,policy:settings(),log:all('SELECT * FROM oversight ORDER BY at DESC LIMIT 60')}
  }
