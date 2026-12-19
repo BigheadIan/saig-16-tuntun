@@ -4,7 +4,7 @@
 
 豚豚把这句话整理成任务卡，再去问顺路同学的豚豚。**发单、接单、约定见面和确认收货，都由同学本人决定。**
 
-[本地运行](#本地运行) · [现场演示](DEMO.md) · [A2A 协议](PROTOCOL.md) · [使用指南](HELP.md)
+[模型使用与占比](#模型使用与占比) · [本地运行](#本地运行) · [现场演示](DEMO.md) · [A2A 协议](PROTOCOL.md) · [使用指南](HELP.md)
 
 ## 一碗热干面的互助过程
 
@@ -55,14 +55,39 @@
   <a href="docs/screenshots/support.png"><img src="docs/screenshots/support.png" width="100%" alt="客服工作台：左侧是介入工单和语音来电，右侧是人工会话与接听按钮"></a>
 </p>
 
+<details>
+<summary>接单提醒、亮暗主题与刷分复核</summary>
+
+接单方不必一直停在「我要接单」。轮到自己时，前台会出现提醒；点开直接定位到对应任务，仍需本人确认接单。用户端和客服后台均可切换亮色、暗色。
+
+<p align="center">
+  <img src="docs/screenshots/invite.png" width="30%" alt="亮色首页：豚豚提醒有新的热干面求助">
+  <img src="docs/screenshots/offer.png" width="30%" alt="点开邀请，核对取送路线、时间与积分">
+  <img src="docs/screenshots/night.png" width="30%" alt="暗色首页和夜间校园地图">
+</p>
+
+客服在「刷分预警」展开交易记录，能逐笔核对发单人、接单人、评价方向、积分与结算时间。点击「查看原单」可复核详情。识别规则也在同一页。
+
+![同向重复预警及三笔关联交易](docs/screenshots/review.png)
+
+</details>
+
 以上均为虚构同学、模拟校园位置和虚拟积分。点击截图可查看原图。
+
+## 模型使用与占比
+
+| 使用场景 | 模型 | 外部文本模型请求占比 |
+| --- | --- | ---: |
+| 求助理解、豚豚对话与性格文案、客服争议摘要 | `qwen3.8-flash` | 100% |
+
+占比按[当前服务端配置](intelligence.cjs)计算，所有外部文本模型请求都指向同一模型，不代表所有操作都调用 AI。A2A 匹配排序、忙碌时段婉拒、权限校验和积分结算由程序规则处理。模型不替用户确认，也不裁决争议。
 
 ## 开发与核验
 
 - [产品规格 · 第 11–16 题](PRODUCT.md) · [多账号演示步骤](DEMO.md)
 - [A2A 协议与接口](PROTOCOL.md) · [客户端示例](a2a-client.mjs) · [消息样本](messages.json)
 - [担保结算状态图](SETTLEMENT.md) · [信用计算与异常复核](CREDIT.md)
-- [豚豚助手、人工客服与 20 个常见问题](HELP.md) · [知识库规则](knowledge.cjs)
+- [豚豚助手、人工客服与 21 个常见问题](HELP.md) · [知识库规则](knowledge.cjs)
 
 ## 本地运行
 需要 Node.js 24，项目的运行依赖已随仓库提供。默认只监听本机回环地址。
