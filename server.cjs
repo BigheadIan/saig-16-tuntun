@@ -34,7 +34,9 @@ function start(port=46116,filename,edgeSocket,operatorKey){
   return {namesRev:v.namesRev,member,balance,held,orders:safe,ledger,income,limits,rev,places,tasks,audit,items:require('./rules.cjs').items}
  }
  const handle=viaEdge=>async(q,r)=>{
- const host=viaEdge?'demo.example.org':'127.0.0.1:'+server.address().port;
+ // The dedicated hostname mounts the existing jury store at /, not a new database.
+ const dedicated=viaEdge&&q.headers.host==='tuntun.example.org';
+ const host=dedicated?'tuntun.example.org':viaEdge?'demo.example.org':'127.0.0.1:'+server.address().port;
  const origin=(viaEdge?'https://':'http://')+host;
  function out(status,v,type='application/json'){
  let body=type==='application/json'?JSON.stringify(v):v;
@@ -43,8 +45,10 @@ function start(port=46116,filename,edgeSocket,operatorKey){
   body=gzipSync(body,{level:3});r.setHeader('Content-Encoding','gzip');
  }
  r.writeHead(status,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':q.url==='/simulate'?'SAMEORIGIN':'DENY','Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"});r.end(body)}
- const judging=!!jury&&q.url.startsWith('/judge/');
- if(judging)q.url=q.url.slice('/judge'.length);
+ if(dedicated&&!jury)return out(503,{error:'评审服务未配置'});
+ const prefixed=!dedicated&&!!jury&&q.url.startsWith('/judge/');
+ const judging=dedicated||prefixed;
+ if(prefixed)q.url=q.url.slice('/judge'.length);
  const inbound=q.url==='/a2a/v1';
  if(q.headers.host!==host||(q.headers.origin&&q.headers.origin!==origin)||
     (viaEdge&&!inbound&&q.method==='POST'&&q.headers.origin!==origin))
@@ -52,9 +56,9 @@ function start(port=46116,filename,edgeSocket,operatorKey){
  try{
  if(q.url==='/healthz'&&!viaEdge)return out(200,{ok:true});
  if(q.url==='/.well-known/agent-card.json'&&q.method==='GET'){
-  const base=viaEdge?process.env.TUNTUN_PUBLIC_URL:origin+'/';
+  const base=viaEdge&&!dedicated?process.env.TUNTUN_PUBLIC_URL:origin+'/';
   if(!base)return out(503,{error:'未配置接入地址'});
-  return out(200,require('./a2a.cjs').card(new URL(judging?'judge/a2a/v1':'a2a/v1',base).href))
+  return out(200,require('./a2a.cjs').card(new URL(prefixed?'judge/a2a/v1':'a2a/v1',base).href))
  }
  if(inbound&&q.method==='POST'){
   if(!available(1))return out(429,{error:'稍后再试'});

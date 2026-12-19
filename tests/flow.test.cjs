@@ -105,6 +105,7 @@ test('HTTPS gateway / scoped assets and same-origin POST through private socket'
  a.equal((await get('/api/action','POST','https://demo.example.org')).status,200);
  a.equal(JSON.parse((await get('/api/state')).body).orders.length,1);
  a.equal((await get('/runtime/demo.sqlite')).status,404);
+ a.equal((await get('/','GET','','tuntun.example.org')).status,503);
 });
 test('Independent spaces, private review, no visitor adjudication, persisted decisions',async t=>{
  const fs=require('node:fs'),dir=fs.mkdtempSync('/tmp/tt-space-'),file=dir+'/app.db';
@@ -141,4 +142,34 @@ test('Guide / traditional and simplified requests, confirmation boundary and neu
  const {classify}=require('../public/guide.js');
  for(const [text,label] of Object.entries({'怎麼玩':'start','還剩多少積分':'wallet','幫我帶咖啡':'draft','下一步':'progress','我想查訂單進度':'progress','分享日记':'share','怎么匹配':'matching','帮我放款':'consent','今天會下雨嗎':'unknown'}))a.equal(classify(text),label,text);
  a.equal(R.parse('送咖啡到图书馆，12:30，5积分').task,'带饮料');
+});
+
+test('Dedicated jury hostname: same members as the prefixed entry, correct origin and A2A endpoint',async t=>{
+ const fs=require('node:fs'),http=require('node:http'),crypto=require('node:crypto');
+ const dir=fs.mkdtempSync('/tmp/tt-host-'),socketPath=dir+'/app.sock',host='tuntun.example.org',legacy='demo.example.org';
+ fs.mkdirSync(dir+'/judge');fs.writeFileSync(dir+'/judge/staff.hash','a'.repeat(64));
+ const server=require('../server.cjs').start(0,dir+'/demo.sqlite',socketPath);
+ t.after(async()=>{await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true})});
+ await require('node:events').once(server,'listening');
+ function request(hostname,path,session,body,origin=hostname){
+  return new Promise((resolve,reject)=>{
+   const q=http.request({socketPath,path,method:body?'POST':'GET',headers:{Host:hostname,Origin:'https://'+origin,
+    'X-Tuntun-Space':session,'X-Tuntun-Client':'app','Content-Type':'application/json'}},r=>{
+    let data='';r.on('data',x=>data+=x);r.on('end',()=>resolve({code:r.statusCode,data}))
+   });
+   q.on('error',reject);q.end(body?JSON.stringify(body):undefined)
+  })
+ }
+ const key=crypto.randomBytes(32).toString('hex');
+ const login={op:'login',username:'example',password:'pass'};
+ a.equal((await request(host,'/api/action',key,login,legacy)).code,403);
+ const r=await request(host,'/api/action',key,login);a.equal(r.code,200);
+ const session=JSON.parse(r.data).session;
+ const me=JSON.parse((await request(host,'/api/state',session)).data).member;
+ a.ok(me.number);
+ a.equal(JSON.parse((await request(legacy,'/judge/api/state',session)).data).member.number,me.number);
+ a.notEqual(JSON.parse((await request(legacy,'/api/state',session)).data).member?.number,me.number);
+ const agent=JSON.parse((await request(host,'/.well-known/agent-card.json',key)).data);
+ a.equal(agent.supportedInterfaces[0].url,'https://'+host+'/a2a/v1');
+ for(const path of ['/','/manage','/theme.css','/theme.js'])a.equal((await request(host,path,key)).code,200)
 });
