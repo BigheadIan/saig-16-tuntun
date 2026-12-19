@@ -1,6 +1,20 @@
 'use strict';
 const fs=require('node:fs');
 const {tasks,places,items,parse,personalities,check}=require('./rules.cjs');
+// Normalize generated strings only. User-authored messages and stored identities stay intact.
+const hans=require('./vendor/opencc-t2s.json');
+const maxPhrase=Math.max(...Object.keys(hans).map(k=>k.length));
+function simplified(value){
+ if(typeof value!=='string')return value;
+ let out='';
+ for(let i=0;i<value.length;){
+  let n=Math.min(maxPhrase,value.length-i);
+  while(n>1&&!Object.hasOwn(hans,value.slice(i,i+n)))n--;
+  const token=value.slice(i,i+n);
+  out+=hans[token]??token;i+=n
+ }
+ return out
+}
 const model='qwen3.8-flash';
 const sensitive=v=>/\d{5}|(?:\d\D{0,2}){10}|电话|手機|手机|姓名|微信|地址|身份证|住址|定位|宿舍号|门牌|密[码钥]|@|https?:|sk-|[A-Za-z0-9_-]{20}|\d{3}[室房]/i.test(v.normalize('NFKC').replace(/\s|[\u200b-\u200f]/g,''));
 const intents='draft progress wallet history matching safety refund share role start credit demo consent chat'.split(' ');
@@ -27,7 +41,7 @@ function brain(config='/run/secrets/tuntun.json',transport=fetch){
      {role:'user',content:JSON.stringify(data)+' /no_think'}]})});
    if(!r.ok)return null;
    const text=(await r.json()).choices[0].message.content;
-   return JSON.parse(text.substring(text.indexOf('{'),text.lastIndexOf('}')+1))
+   return JSON.parse(text.substring(text.indexOf('{'),text.lastIndexOf('}')+1),(_,v)=>simplified(v))
   }catch{return null}finally{running--}
  }
  return async function respond(scope,x,s,personal){
