@@ -103,3 +103,15 @@ test('注册仅赠送一次，换机重登、重启后保留余额和外观；�
  a.equal((await h.run({op:'get'},key(first))).member.nick,undefined);
  a.equal((await h.run({op:'get'},key(second))).balance,295)
 });
+
+test('同时打开双方评分卡可各提交一次，其他过期请求仍拒绝',async t=>{
+ const {run}=fixture(t);
+ const {id,invite:ticket}=(await run(A,'dispatch',dispatch)).orders[0];
+ await run(B,'join',{ticket,rev:0});await run(A,'confirm',{id,rev:2});await run(B,'deliver',{id,rev:2});
+ await run(A,'release',{id,rev:4});
+ const ar=(await run(A,'get')).rev,br=(await run(B,'get')).rev;
+ await a.rejects(run(A,'rate',{id,rev:ar-1,stars:3}));
+ const [b,v]=await Promise.all([run(B,'rate',{id,rev:br,stars:5}),run(A,'rate',{id,rev:ar,dimensions:[5,4,3]})]);
+ a.deepEqual([v.orders[0].ownerStars,v.orders[0].helperStars,v.balance,b.balance],[4.1,5,295,305]);
+ await a.rejects(run(A,'rate',{id,rev:v.rev,stars:2}));await a.rejects(run(B,'rate',{id,rev:b.rev,stars:2}));
+});

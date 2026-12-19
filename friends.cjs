@@ -86,7 +86,11 @@ function friends(db,store,{fresh,transition,journal,record,close,labels,post}){
   const peerKey=invite?scope:row.peer;
   const peer=peerKey?(store.load(peerKey)||fresh()):null;
   const own=scope===row.owner;
-  check(x.rev===(own?owner:peer).rev,'状态已更新，请刷新再操作');
+  const rev=(own?owner:peer).rev;
+  // Two open rating sheets write independent slots on a settled order.
+  const pairedRating=x.op==='rate'&&o.status==='paid'&&x.rev===rev-1&&
+   o[own?'helperStars':'ownerStars']&&!o[own?'ownerStars':'helperStars'];
+  check(x.rev===rev||pairedRating,'状态已更新，请刷新再操作');
   const op=claim?'join':x.op;
   let events=[],message=labels[op],binary,photoId=o.id,newLocation;
   if(op==='join'){
