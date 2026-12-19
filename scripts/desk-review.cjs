@@ -53,7 +53,7 @@ async function main(){
   await tab(2);assert.equal(await D.locator('.rulesBox[open],.riskEvidence[open]').count(),0);
   await D.selectOption('#space','real');await wait();assert.equal(await D.locator('.samples').count(),0);
   await D.click('.rulesBox summary');await D.fill('#repeat','3');await D.click('[data-op=policySave]');await wait();
-  assert.match(await D.innerText('#notice'),/已保存/);await D.click('.rulesBox summary');
+  assert.match(await D.innerText('#notice'),/已保存/);await D.click('.rulesBox summary');await D.click('#refresh');await wait();
   for(let i=0;i<3;i++){
    await pair();await B('deliver');await A('release');await A('rate',{dimensions:[5,4,3]})
   }

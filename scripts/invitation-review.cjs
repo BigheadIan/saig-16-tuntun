@@ -25,9 +25,9 @@ async function main(){
   const [A,B,C,D]=await Promise.all([phone(),phone(),phone(),phone()]);
   await C.evaluate(()=>api('settings',{busy:[['12:00','13:00']]}));
   await D.evaluate(()=>api('settings',{open:false}));
-  await B.fill('#sentence','保留正在编辑的内容');
+  await B.fill('#sentence','想请人帮我带杯咖啡。');
   const first=await publish(A);await B.waitForSelector('#offerNotice');
-  assert.equal(await B.inputValue('#sentence'),'保留正在编辑的内容');
+  assert.equal(await B.inputValue('#sentence'),'想请人帮我带杯咖啡。');
   assert.equal(await B.evaluate(()=>document.activeElement.id),'sentence');
   assert.match(await B.innerText('#offerNotice'),/热干面 · 12:30 · 5 积分/);
   assert.equal(await B.getAttribute('#offerLink','href'),'#take/'+first);

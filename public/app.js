@@ -73,9 +73,10 @@ async function api(op,fields={},poll=false){
  if(r.status===204)return null;
  const v=await r.json();if(!r.ok)throw Error(v.error||'暂时无法连接');return v
 }
+const themeButton=()=>`<button type="button" data-theme-toggle aria-pressed="${document.documentElement.dataset.theme==='dark'}" aria-label="暗色主题"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="moonMode" d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/><g class="sunMode"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg><span class="moonMode">暗色</span><span class="sunMode">亮色</span></button>`;
 function login(){
  $('nav').hidden=$('buoy').hidden=true;
- app.innerHTML=`<div class="login"><div class="banner">${inkCover()}<div class="cast">${[1,2,3].map((look,i)=>tile({look,role:['warm','bright','calm'][i]},i===1?106:79)).join('')}</div></div><form id="accountLogin"><h1>你好，欢迎来豚豚</h1><p>第一次登录会自动注册，送你 300 积分。</p><label>账号<input id="username" required autocomplete="username" maxlength="48"></label><label>密码<input id="password" required type="password" autocomplete="current-password" maxlength="128"></label><button type="submit">登录 / 注册</button><small>参与互助时显示豚豚昵称与头像。积分不能兑换现金。</small><p role="alert" id="loginError"></p></form></div>`;
+ app.innerHTML=`<div class="login">${themeButton()}<div class="banner">${inkCover()}<div class="cast">${[1,2,3].map((look,i)=>tile({look,role:['warm','bright','calm'][i]},i===1?106:79)).join('')}</div></div><form id="accountLogin"><h1>你好，欢迎来豚豚</h1><p>第一次登录会自动注册，送你 300 积分。</p><label>账号<input id="username" required autocomplete="username" maxlength="48"></label><label>密码<input id="password" required type="password" autocomplete="current-password" maxlength="128"></label><button type="submit">登录 / 注册</button><small>参与互助时显示豚豚昵称与头像。积分不能兑换现金。</small><p role="alert" id="loginError"></p></form></div>`;
  $('accountLogin').onsubmit=async ev=>{
   ev.preventDefault();const b=ev.currentTarget.querySelector('button');b.disabled=true;
   try{
@@ -134,7 +135,7 @@ function nav(){
  $('buoy').innerHTML=tile(member,42)+'<span>问豚豚</span>'
 }
 function head(title,back){
- return `<header>${back?`<a aria-label="返回" href="#${back}">${icon('back')}</a>`:''}<h1>${title}</h1>${page==='me'?'':'<a id="myAccount" href="#me" aria-label="我的豚豚">'+tile(member,40)+'</a>'}</header>`
+ return `<header>${back?`<a aria-label="返回" href="#${back}">${icon('back')}</a>`:''}<h1>${title}</h1>${page==='me'||title==='互助'?themeButton():''}${page==='me'?'':'<a id="myAccount" href="#me" aria-label="我的豚豚">'+tile(member,40)+'</a>'}</header>`
 }
 const switcher=()=>`<div class="switch">${[['11','我要求助'],['take','我要接单'],['orders','我的订单']].map(([id,t])=>`<a href="#${id}" class="${page===id?'on':''}">${t}</a>`).join('')}</div>`;
 const visitFace=(m,size=44)=>m?.number?`<a class="visitFace" href="#${m.number===member.number?'me':'visit/'+m.number}" aria-label="拜访${e(m.nick)}">${tile(m,size)}</a>`:tile(m,size);

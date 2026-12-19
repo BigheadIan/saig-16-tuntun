@@ -98,7 +98,7 @@ function start(port=46116,filename,edgeSocket,operatorKey){
   const body=fs.readFileSync(path.join(__dirname,'public',file));
   r.writeHead(200,{'Content-Type':'image/png','Content-Length':body.length,'Cache-Control':'public,max-age=86400','X-Content-Type-Options':'nosniff'});return r.end(body)
  }
- if(['desk.css','voice.js','service.css','service.js','sample.js','tuntun.css','index.html','style.css','mobile.css','campus.css','campus.js','app.js','ink.js','manage.html','manage.js'].includes(file))return out(200,fs.readFileSync(path.join(__dirname,'public',file)),file.endsWith('.html')?'text/html':file.endsWith('js')?'text/javascript':'text/css')
+ if(['theme.css','theme.js','desk.css','voice.js','service.css','service.js','sample.js','tuntun.css','index.html','style.css','mobile.css','campus.css','campus.js','app.js','ink.js','manage.html','manage.js'].includes(file))return out(200,fs.readFileSync(path.join(__dirname,'public',file)),file.endsWith('.html')?'text/html':file.endsWith('js')?'text/javascript':'text/css')
  }
  if((management||q.url==='/api/action')&&q.method==='POST'){
  if(q.headers['content-type']!=='application/json')return out(415,{error:'仅接受 JSON'});
