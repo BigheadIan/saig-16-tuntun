@@ -84,10 +84,53 @@ function login(){
   }catch(err){$('loginError').textContent=err.message;b.disabled=false}
  }
 }
+
+// Only the server's eligible hall entries may generate an invitation.
+let availableOffers=[],offerTimer,checkingOffers=false;
+function offerBadges(){
+ const n=availableOffers.length;
+ for(const anchor of document.querySelectorAll('nav a[href="#11"],.switch a[href="#take"]')){
+  const count=n+Number(anchor.dataset.waiting||0);
+  let badge=anchor.querySelector('.pending');
+  if(!count){badge?.remove();continue}
+  if(!badge){badge=document.createElement('span');badge.className='pending';anchor.append(badge)}
+  badge.textContent=count;
+  badge.setAttribute('aria-label',n+' 笔可接求助'+(count>n?'，另有 '+(count-n)+' 笔待处理':''))
+ }
+}
+function dismissOffer(){
+ clearTimeout(offerTimer);$('offerNotice').hidden=true;$('offerLink').removeAttribute('href');$('offerLink').replaceChildren()
+}
+$('dismissOffer').onclick=dismissOffer;
+$('offerLink').onclick=()=>{const href=$('offerLink').hash;dismissOffer();location.hash=href;return false};
+function updateOffers(offers,announce=true){
+ const prior=new Set(availableOffers.map(o=>o.id));
+ const fresh=offers.filter(o=>!prior.has(o.id));
+ availableOffers=offers;
+ offerBadges();
+ const link=$('offerLink');
+ if(!announce||!offers.some(o=>o.id===link.dataset.offer))dismissOffer();
+ if(!announce||!fresh.length)return;
+ const o=fresh[0],card=o.card||o;
+ link.href='#take/'+o.id;link.dataset.offer=o.id;
+ link.innerHTML=tile(member,35)+'<span><b>有'+(fresh.length>1?' '+fresh.length+' 笔':'')+'新求助 · 查看 ›</b><small>'+e(card.item||card.task)+' · '+e(card.time)+' · '+e(card.amount)+' 积分</small></span>';
+ $('offerNotice').hidden=false;
+ clearTimeout(offerTimer);offerTimer=setTimeout(dismissOffer,15000)
+}
+async function checkOffers(){
+ // The take page uses its existing live feed instead of a second request.
+ if(!member||page==='take'||document.hidden||sheet.open||checkingOffers||app.inert||loading)return;
+ checkingOffers=true;const seq=epoch;
+ try{
+  const offers=await api('hall',{alertsOnly:true});
+  if(seq===epoch&&!document.hidden&&!sheet.open&&!loading)updateOffers(offers)
+ }catch{dismissOffer()}finally{checkingOffers=false}
+}
 function nav(){
  $('nav').hidden=false;$('buoy').hidden=['moments','prefs','12','13','14','persona','thread','visit','inbox','replies'].includes(page);
  const waiting=s.orders.filter(o=>o.side==='owner'?['accepted','delivered'].includes(o.status):o.side==='peer'&&o.status==='meeting').length;
- $('nav').innerHTML=tabs.map(([id,g,t])=>`<a href="#${id}" ${mode()===id?'aria-current="page"':''}>${icon(g)}${t}${id==='11'&&waiting?'<span class="pending" aria-label="待处理 '+waiting+' 单">'+waiting+'</span>':''}</a>`).join('');
+ $('nav').innerHTML=tabs.map(([id,g,t])=>`<a href="#${id}" ${mode()===id?'aria-current="page"':''}>${icon(g)}${t}</a>`).join('');
+ $('nav').querySelector('a[href="#11"]').dataset.waiting=waiting;
  $('buoy').innerHTML=tile(member,42)+'<span>问豚豚</span>'
 }
 function head(title,back){
@@ -132,7 +175,7 @@ function replies(){
 }
 function hallRows(){
  const recent=latestReply?`<small>已婉拒 · ${e(latestReply.item||latestReply.task)} · ${dt(latestReply.at)}</small>`:'';
- return link('replies','豚豚自动回复'+recent,'clock')+list(hall.map(o=>`<section>${row(visitFace(o.sender)+'<b>'+e(o.sender.nick)+'<small>'+infoText(o.sender.info)+'</small></b>','<strong>'+o.card.amount+' 分</strong>')}<h2>${e(o.card.item||o.card.task)}</h2><p>${icon('pin')}${routeText(o.card)} · ${o.distance?o.distance+' 米':'同一地点'} · ${e(o.card.time)}</p>${row('<small>'+dt(o.deadline)+' 前接单</small>',btn('claim','接单',o.id))}</section>`),'暂时没有匹配的求助，新任务会自动出现。')+link('prefs','调整接单偏好','settings')
+ return link('replies','豚豚自动回复'+recent,'clock')+list(hall.map(o=>`<section id="offer-${e(o.id)}">${row(visitFace(o.sender)+'<b>'+e(o.sender.nick)+'<small>'+infoText(o.sender.info)+'</small></b>','<strong>'+o.card.amount+' 分</strong>')}<h2>${e(o.card.item||o.card.task)}</h2><p>${icon('pin')}${routeText(o.card)} · ${o.distance?o.distance+' 米':'同一地点'} · ${e(o.card.time)}</p>${row('<small>'+dt(o.deadline)+' 前接单</small>',btn('claim','接单',o.id))}</section>`),'暂时没有匹配的求助，新任务会自动出现。')+link('prefs','调整接单偏好','settings')
 }
 function itinerary(o){
  if(!o.card.pickup||!o.recipient)return '';
@@ -255,7 +298,7 @@ function updateImages(){
 function render(){
  nav();
  const views={'11':requests,take:requests,replies,orders:requests,order:()=>current()?conversation(current()):requests(),'16':journal,moments:social,thread:social,inbox:social,visit:social};
- app.innerHTML=(views[page]||mine)();updateImages()
+ app.innerHTML=(views[page]||mine)();offerBadges();updateImages()
 }
 function openOrder(k){
  selected=k;location.hash='order/'+k
@@ -285,7 +328,7 @@ async function visit(){
    mapPage()?refreshMap().catch(()=>{}):null
   ]);
   if(n!==epoch)return;
-  if(near&&target==='take'){hall=near.offers;latestReply=near.latest}
+  if(near&&target==='take'){hall=near.offers;latestReply=near.latest;updateOffers(hall,false)}
   if(near&&target==='replies')replyPage=near;
   if(score)credit=score;if(state&&(state.rev>s.rev||state.namesRev!==s.namesRev))s=state;
   if(prefs)personal=prefs;if(feed)stream=feed;
@@ -299,6 +342,11 @@ async function visit(){
   }else return
  }finally{if(n===epoch){app.inert=false;app.removeAttribute('aria-busy')}}
  render();window.scrollTo(0,0);
+ if(page==='take'&&id){
+  const card=$('offer-'+id);
+  if(card){card.classList.add('invited');card.scrollIntoView({block:'center'})}
+  else tell('这笔求助已不在可接列表中')
+ }
  if(page==='11'&&focusDraft){focusDraft=false;$('fields')?.scrollIntoView({block:'start'})}
  if(page==='12'&&pendingNickname!==null){
   const field=$('hideNick');field.checked=pendingNickname;
@@ -312,7 +360,7 @@ async function visit(){
 async function boot(){
  s=await api();member=s.member?.nick?s.member:null;
  if(!member){login();return}
- [stream,credit,personal]=await Promise.all([api('stream'),api('trust'),api('profile')]);await visit()
+ [stream,credit,personal]=await Promise.all([api('stream'),api('trust'),api('profile')]);await visit();checkOffers()
 }
 function showChat(person){
  const m=person?.author||member;
@@ -507,7 +555,7 @@ async function action(b){
  }
  if(op==='claim'){
   const o=hall.find(o=>o.id===k);if(!o||!confirm(summary(o)+' · '+o.card.amount+' 积分，确认接单？'))return;
-  s=await api(op,{id:k,confirm:true,rev:s.rev});openOrder(k);return
+  s=await api(op,{id:k,confirm:true,rev:s.rev});updateOffers(hall.filter(o=>o.id!==k),false);openOrder(k);return
  }
  if(op==='whyMatch')return popup('匹配方式','<p>先向最多三位合适的同学发出邀请，按当前位置经取货点到送货点的步行距离、常去地点、任务偏好、时段空闲、活跃度与信用排序。每 20 秒扩大一轮，1 分钟后向其他可接单的同学开放。豚豚按忙碌时段婉拒后，系统会继续邀请其他人。无人接单 10 分钟后退回积分。</p>');
  if(op==='rules')return popup('信用分怎么算？',creditHelp());
@@ -606,7 +654,7 @@ async function sync(){
   const namesChanged=v&&v.namesRev!==s.namesRev;
   if(v&&(v.rev>s.rev||namesChanged)){s=v;changed=true;if(page==='16'){stream=await api('stream');if(epoch!==seq)return}}
   if(next&&page==='take'&&(JSON.stringify(hall)!==JSON.stringify(next.offers)||JSON.stringify(latestReply)!==JSON.stringify(next.latest))){
-   hall=next.offers;latestReply=next.latest;changed=true
+   hall=next.offers;latestReply=next.latest;updateOffers(hall);changed=true
   }
   if(namesChanged&&page==='replies')replyPage=next;
   if(namesChanged&&page==='visit'){const peer=await api('visit',{number:guest.other.number});if(epoch!==seq)return;guest=peer}
@@ -621,7 +669,7 @@ async function sync(){
     const pending=$('direct')?.value;room=next;render();if(pending&&$('direct'))$('direct').value=pending;return
    }
    if($('messages')&&JSON.stringify(room.messages)!==JSON.stringify(next.messages)){room=next;$('messages').innerHTML=bubbles(room);$('messages').scrollTop=$('messages').scrollHeight}
-   if(changed)nav();return
+   if(changed){nav();offerBadges()}return
   }
   if(next&&page==='inbox'&&JSON.stringify(mail)!==JSON.stringify(next)){mail=next;changed=true}
   if(next&&['moments','visit'].includes(page)&&JSON.stringify(stream)!==JSON.stringify(next)){
@@ -646,6 +694,12 @@ window.addEventListener('storage',v=>{if(v.key===storage)location.reload()});
 window.addEventListener('focus',sync);
 setInterval(()=>{if(!document.hidden&&!loading&&!app.inert&&!sheet.open)refreshMap().catch(()=>{})},10000);
 setInterval(sync,1200);
+setInterval(checkOffers,2000);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)dismissOffer();
+ else{sync();checkOffers()}
+});
+sheet.addEventListener('close',checkOffers);
 if(simulated){
  app.textContent='等待值班室确认身份…';
  window.addEventListener('message',async ev=>{

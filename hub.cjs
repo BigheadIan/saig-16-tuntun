@@ -121,6 +121,7 @@ function hub(filename=':memory:',clock=Date.now,partition){
    if(op==='hall'){
     if(input.repliesOnly===true)return f.matching.replies(scope,input.before);
     const offers=f.hall(scope,t);
+    if(input.alertsOnly===true)return offers.map(({id,deadline,card})=>({id,deadline,item:card.item||card.task,time:card.time,amount:card.amount}));
     return input.withReplies===true?{offers,latest:f.matching.replies(scope).entries[0]||null}:offers.map(({distance,approach,delivery,preferred,...offer})=>offer)
    }
    if(op==='claim'||op==='join'||op==='previewInvite'||(['orderTalk','picture','moveStop','arrive','note','attach','accept','next','decline','deliver','confirm','rate','challenge','cancel','release','arbitrate','returnFunds'].includes(op)&&typeof id==='string'&&id.startsWith('F')&&state.orders.some(o=>o.id===id&&o.side))){
@@ -223,7 +224,7 @@ function hub(filename=':memory:',clock=Date.now,partition){
   check(typeof id==='string'&&/^[a-f0-9]{64}$/.test(id),'请先登录');
   if(x.op==='logout')return spaces.friends.accounts.logout(id);
   select(spaces.friends.resolve(id));
-  if(x.op==='get')spaces.friends.trust?.touch(scope,clock());
+  if(x.op==='get'||x.op==='hall')spaces.friends.trust?.touch(scope,clock());
   if(x.op==='hall'||x.op==='claim')await spaces.friends.matching.expand(clock(),negotiate);
   if(x.op==='authenticated')return !!spaces.friends.accounts?.profile(scope);
   const audience=spaces.friends.community;

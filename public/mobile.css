@@ -64,3 +64,16 @@ main:has(.itinerary)~#buoy{position:absolute;bottom:auto;top:12px;right:max(68px
 @media(max-width:360px){main:has(.itinerary)~#buoy>span:last-child{display:none}main:has(.itinerary)~#buoy{padding:2px}}
 
 .journal .artCard{margin-bottom:10px}
+
+/* A dismissible invitation next to the assistant, not a modal. */
+.switch a[href="#take"]{position:relative}
+.switch .pending{left:auto;right:0;top:-5px}
+#offerNotice{position:fixed;z-index:8;bottom:calc(79px + env(safe-area-inset-bottom));left:max(10px,calc(50% - 327px));display:flex;align-items:center;width:min(255px,calc(100vw - 136px));border-radius:19px;background:#fffaf0;box-shadow:0 4px 18px #12332d30;border:1px solid #e5c282;padding:3px}
+#offerLink{display:flex;align-items:center;gap:6px;flex:1;min-width:0;padding:2px 0 2px 4px;color:#68401e;font-size:14px}
+#offerLink span:last-child{min-width:0}
+#offerLink small,#offerLink b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#offerLink small{color:#5e5547;font-weight:500;font-size:12px}
+#dismissOffer{color:#735533;background:none;font-size:22px;min-width:36px;padding:0;min-height:44px}
+#liveHall .invited{border-color:#20a287;box-shadow:0 0 0 2px #92e2cb}
+@media(max-width:370px){#offerLink .portrait{display:none}#offerNotice{left:6px;width:calc(100vw - 128px)}}
+@media(prefers-reduced-motion:no-preference){#offerNotice:not([hidden]){animation:invite-in .26s ease-out}@keyframes invite-in{from{opacity:0;transform:translateY(8px)}}}

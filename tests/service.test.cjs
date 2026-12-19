@@ -69,7 +69,7 @@ test('Traditional prompts and guide topics resolve without a model or an account
 
 test('Each FAQ leads to its own answer rather than the generic menu',()=>{
  const {book,guide}=require('../knowledge.cjs');
- const questions=['如何联系人工客服？', '交接时没收到东西怎么办？', '取消后能退积分吗？', '到场后会自动放款吗？', '5、4、3 为什么是 4.1 星？', '积分限额是多少？', '积分从哪里来？', '如何拉黑？', '如何设置代聊？', '怎么隐藏昵称？', '在哪里看自动婉拒？', '怎么改位置和接单偏好？', '怎么匹配？', '怎么接单？', '朋友圈能做什么？', '如何分享日记？', '如何修改性格？', '怎么看订单进度？', '如何注册？', '怎么发单？'];
+ const questions=['如何联系人工客服？', '交接时没收到东西怎么办？', '取消后能退积分吗？', '到场后会自动放款吗？', '5、4、3 为什么是 4.1 星？', '积分限额是多少？', '积分从哪里来？', '如何拉黑？', '如何设置代聊？', '怎么隐藏昵称？', '在哪里看自动婉拒？', '怎么改位置和接单偏好？', '怎么匹配？', '为什么没有接单提醒？', '怎么接单？', '朋友圈能做什么？', '如何分享日记？', '如何修改性格？', '怎么看订单进度？', '如何注册？', '怎么发单？'];
  a.equal(questions.length,book.length);
  questions.forEach((q,i)=>a.equal(guide(q)?.reply,book[i][3],q))
 });

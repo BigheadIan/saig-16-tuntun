@@ -20,6 +20,10 @@ test('真实 A2A 消息标识、三人首轮、扩散、抢单权限和新邀请
  a.equal(new Set(batch.map(m=>m.a2a.response)).size,3);
  const who=async()=>Promise.all(Array.from({length:8},(_,i)=>run(i+1,'hall').then(x=>x.length?i+1:null)));
  const initial=await who();a.equal(initial.filter(Boolean).length,3);
+ const alerts=await run(8,'hall',{alertsOnly:true});
+ a.deepEqual(alerts,[{id:o.id,deadline:o.deadline,item:o.card.item,time:o.card.time,amount:o.card.amount}]);
+ a.deepEqual(await run(0,'hall',{alertsOnly:true}),[]);
+ a.deepEqual(await run(initial.indexOf(null)+1,'hall',{alertsOnly:true}),[]);
  await a.rejects(act(initial.indexOf(null)+1,'claim',{id:o.id}));
  advance(20000);a.equal((await who()).filter(Boolean).length,6);
  advance(40001);a.equal((await who()).filter(Boolean).length,8);
