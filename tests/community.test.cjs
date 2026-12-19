@@ -1,3 +1,4 @@
+const {attachPhoto}=require('./handoff.cjs');
 const test=require('node:test'),a=require('node:assert/strict'),{hub}=require('../hub.cjs'),{spaces}=require('../spaces.cjs'),{parse}=require('../rules.cjs');
 async function rig(t,count=3){
  let time=Date.now();const h=hub(':memory:',()=>time,spaces);t.after(()=>h.stop());
@@ -38,7 +39,7 @@ test('同单留言、双方回报、复核、共享边界和风控工单持久�
   await act(1,'arrive');await a.rejects(act(1,'arrive'));await act(0,'arrive');
   await act(0,'note',{text:'我在门口'});a.equal((await run(1,'get')).orders[0].notes.length,1);
   await a.rejects(act(2,'chunk',{id,index:0,data:'invalid'}));await a.rejects(act(2,'photo',{id}));
-  await act(1,'deliver');await act(0,'release');await act(0,'rate',{stars:5});await act(1,'rate',{stars:4});
+  await attachPhoto(act,1);await act(1,'deliver');await act(0,'release');await act(0,'rate',{stars:5});await act(1,'rate',{stars:4});
  }
  const v=await staff();a.equal(v.virtual.length,24);a.ok(v.orders.some(o=>o.virtual&&o.status==='disputed'));
  const ticket=v.cases.find(x=>x.origin==='member');a.equal(ticket.ids.length,3);
@@ -114,4 +115,23 @@ test('时段精确到分钟、可跨午夜，结束时可接；仅记录实际�
  advance(601000);await run(0,'get');const list=await records();
  a.equal(list.entries.length,2);a.equal(list.entries[0].id,o.id);
  a.deepEqual((await run(1,'hall',{repliesOnly:true,before:list.entries[0].seq})).entries,list.entries.slice(1))
+});
+
+test('交付照必须由接单人在本单独立上传，聊天图片不算，上传后仍须本人确认',async t=>{
+ const {act,run,send}=await rig(t);
+ const id=(await send()).orders[0].id;
+ await act(1,'claim',{id});await act(0,'confirm');
+ const {data}=require('./handoff.cjs');
+ await a.rejects(act(1,'deliver',{proof:true}),/交付照/);
+ await a.rejects(act(0,'chunk',{index:0,data}));
+ const {key}=await act(1,'chunk',{index:0,data,picture:true});
+ await act(1,'picture',{key});
+ await a.rejects(act(1,'deliver'),/交付照/);
+ const before=await attachPhoto(act,1);
+ a.equal(before.orders[0].status,'meeting');a.ok(before.orders[0].proof);
+ a.equal((await run(0,'photo',{id})).image,'data:image/jpeg;base64,'+data);
+ await a.rejects(run(2,'photo',{id}));
+ await a.rejects(act(0,'deliver'));await a.rejects(act(0,'release'));
+ a.equal((await act(1,'deliver')).orders[0].status,'delivered');
+ a.equal((await run(0,'get')).held,5)
 });

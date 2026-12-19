@@ -170,3 +170,21 @@
 @keyframes pondLeave{to{translate:var(--drift) 12%;opacity:.35}}
 @keyframes pondPulse{from{box-shadow:0 0 0 2px #ffda82}to{box-shadow:0 0 0 16px transparent}}
 @media(prefers-reduced-motion:reduce){.inkPond *{animation:none!important}}
+
+.ttDecision{box-sizing:border-box;width:min(368px,calc(100vw - 32px));max-height:90dvh;overflow:auto;padding:20px;border:1px solid var(--edge,#cde5dc);border-radius:25px;background:var(--panel,#fff);color:var(--ink,#163c40);box-shadow:0 22px 72px #062f3940;text-align:left}
+.ttDecision::backdrop{background:#052e3894;backdrop-filter:blur(3px)}
+.ttDecision .decHead{display:flex;align-items:center;gap:14px}
+.ttDecision .tt-mini{width:56px;height:56px;flex:none;background:#deeee7;border-radius:19px}
+.ttDecision .tt-orbit{width:100%;height:100%}
+.ttDecision small{display:block;color:var(--sea,#087769);font-size:13px}
+#decisionTitle{font-size:19px;color:inherit}
+#decisionText{margin:15px 0;padding:13px 14px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere;font-size:15px;background:var(--paper,#eef6f3);border-radius:15px}
+.ttDecision form{display:grid;grid-template-columns:1fr 1.5fr;gap:10px}
+.ttDecision button{margin:0;min-height:46px;border:none;border-radius:15px;font-size:15px;font-weight:650;background:var(--pale,#e1f3ed);color:var(--sea,#076c60)}
+.ttDecision button[value=yes]{background:#076c60;color:white}
+.ttDecision button:focus-visible{outline:2px solid var(--sea,#076c60);outline-offset:2px}
+[data-ink-effect]{cursor:pointer}
+@media(prefers-reduced-motion:no-preference){
+ .ttDecision[open]{animation:decisionIn .22s ease-out}
+ @keyframes decisionIn{from{opacity:0;transform:translateY(14px)}}
+}

@@ -96,7 +96,7 @@ function community(db,accounts,store){
   if(order||!lines)limit(a.number,t);
   const id=order?.id||randomUUID(),contextId=randomUUID(),out=[];out.events=[];
   for(const [i,u] of [a,b].entries()){
-   const v=settings(u),m={type:'DIALOG',topic,order:id,round:i+1,from:'facilitator',to:'peer-'+i,line:lines?.[i],role:v.role,arrived:!!Object.keys(order?.arrivals||{}).length,photo:!!order?.proof,contextId,previous:out[0]?.text};
+   const v=settings(u),m={type:'DIALOG',topic,order:id,round:i+1,from:'facilitator',to:'peer-'+i,line:lines?.[i],role:v.role,arrived:!!Object.keys(order?.arrivals||{}).length,helperHere:!!order?.arrivals?.peer,travelling:order?.trip?.stop==='pickup',stage:order?.status,photo:!!order?.proof,contextId,previous:out[0]?.text};
    const r=await negotiate(i,m);
    check(r.a2a&&r.text,'协商暂时不可用');out.events.push(store.friends.trail.dialog(u,i?a:b,order,r,t));out.push({source:u.number,agent:true,text:r.text,a2a:r.a2a})
   }

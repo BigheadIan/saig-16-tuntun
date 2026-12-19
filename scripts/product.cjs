@@ -43,13 +43,13 @@ async function run(){
   a.equal(await A.locator('#money').count(),0);await A.check('#location');await act(A,'dispatch');await wait(A,'waiting');await A.waitForSelector('.inkPond');
   const id=await A.evaluate(()=>s.orders[0].id);console.log('published');return id
  }
- const yes=p=>p.once('dialog',d=>d.accept());
+ const yes=p=>require('./decisions.cjs').choose(p);
  try{
  [A,B,C]=await Promise.all([page(390,844),page(375,812),page(320,720)]);
  await Promise.all([login(A,0),login(B,1),login(C,2)]);
  if(admin){
   D=await page(1920,1080,'manage');if(process.env.TT_ACCOUNT)await D.fill('#operator',process.env.TT_ACCOUNT);await D.fill('#access',admin);await D.click('#enter');await D.waitForSelector('#desk:visible');
-  await D.locator('[data-op=tab][data-key="1"]').click();await D.waitForFunction(()=>!busy&&tab===1);await D.selectOption('#space','ai');await D.waitForFunction(()=>!busy&&virtual&&info.virtual.length===24&&!!view?.classmate);await fit(D,'admin');await D.selectOption('#space','real');await D.waitForFunction(()=>!virtual&&!busy);await D.locator('[data-op=tab][data-key="0"]').click()
+  await require('./desk-nav.cjs')(D,1);await D.waitForFunction(()=>!busy&&tab===1);await D.selectOption('#space','ai');await D.waitForFunction(()=>!busy&&virtual&&info.virtual.length===24&&!!view?.classmate);await fit(D,'admin');await D.selectOption('#space','real');await D.waitForFunction(()=>!virtual&&!busy);await require('./desk-nav.cjs')(D,0)
  }
  console.log('3 members, 4 tabs and staff access OK');
  for(const id of ['me','14','me','persona','me','prefs','me','12','me','13','16','moments']){
@@ -100,26 +100,26 @@ async function run(){
  await go(C,'me');await go(C,'replies');await C.waitForSelector('.replyCard');await go(C,'11');await go(C,'take');
  a.equal(await C.locator('[data-key="'+id+'"]').count(),0);
  console.log('live private decline, saved reply, busy preferences and no reoffer OK');
- yes(B);await B.locator('[data-key="'+id+'"]').click();await wait(B,'accepted');await wait(A,'accepted');await C.waitForSelector('[data-key="'+id+'"]',{state:'detached'});
- yes(A);await act(A,'confirm');await wait(B,'meeting');yes(B);await act(B,'moveStop');await A.waitForFunction(()=>s.orders[0].trip?.stop==='pickup');
+ await Promise.all([yes(B),B.locator('[data-key="'+id+'"]').click()]);await wait(B,'accepted');await wait(A,'accepted');await C.waitForSelector('[data-key="'+id+'"]',{state:'detached'});
+ await Promise.all([yes(A),act(A,'confirm')]);await wait(B,'meeting');await Promise.all([yes(B),act(B,'moveStop')]);await A.waitForFunction(()=>s.orders[0].trip?.stop==='pickup');
  a.equal(await A.evaluate(()=>s.orders[0].trip.place),'食堂');
  if(server&&D){
-  await D.locator('[data-op=tab][data-key="5"]').click();await D.waitForSelector('.campusDesk');
+  await require('./desk-nav.cjs')(D,5);await D.waitForSelector('.campusDesk');
   await D.waitForFunction(()=>!busy&&info.members.length+info.virtual.length===document.querySelectorAll('.mapPet').length);
   await fit(D,'campus');await D.screenshot({path:'output/playwright/campus-desk.png'});
   await D.locator('.mapPlace:has-text("食堂")').click();await D.waitForSelector('.campusPerson:has-text("前往取货")');
   await D.click('[data-op="allPlaces"]')
  }
- yes(B);await act(B,'moveStop');await A.waitForFunction(()=>s.orders[0].arrivals?.peer);
+ await Promise.all([yes(B),act(B,'moveStop')]);await A.waitForFunction(()=>s.orders[0].arrivals?.peer);
  a.deepEqual(await A.evaluate(()=>[s.orders[0].trip.place,s.orders[0].status,s.held]),['三舍大厅','meeting',5]);
  if(server&&D){
   await D.waitForSelector('.campusPerson:has-text("抵达送货"):has-text("三舍大厅")',{timeout:12000});
   await A.evaluate(()=>window.scrollTo(0,0));await A.screenshot({path:'output/playwright/campus-arrival.png'});
-  await D.locator('[data-op=tab][data-key="0"]').click();await D.waitForFunction(()=>!busy&&tab===0)
+  await require('./desk-nav.cjs')(D,0);await D.waitForFunction(()=>!busy&&tab===0)
  }
  console.log('pickup and arrival synced on both devices and staff map; no automatic payment')
  await A.fill('#message','我在门口');await act(A,'note');await B.waitForFunction(()=>s.orders[0].notes?.length===1);
- await fit(A,'meeting');yes(A);await act(A,'orderTalk');await B.waitForFunction(()=>s.orders[0].notes?.length===3);
+ await fit(A,'meeting');await Promise.all([yes(A),act(A,'orderTalk')]);await B.waitForFunction(()=>s.orders[0].notes?.length===3);
  await fit(B,'handoff');
  const buf=await B.evaluate(()=>{const c=document.createElement('canvas');c.width=650;c.height=450;const g=c.getContext('2d');g.fillStyle='#0b7562';g.fillRect(0,0,650,450);g.fillStyle='white';g.font='44px system-ui';g.fillText('交付照片 · 校验用',78,205);return c.toDataURL('image/jpeg').split(',')[1]});
  console.log('photo');const pick=async (op,retake=false)=>{
@@ -133,14 +133,14 @@ async function run(){
  await pick('picture');await act(B,'upload');await A.waitForFunction(()=>s.orders[0].notes.some(n=>n.image));
  const img=await A.evaluate(()=>s.orders[0].notes.at(-1).image);a(await A.evaluate(async image=>!!(await api('photo',{id:selected,image})).image,img));
  a(await C.evaluate(async ([id,image])=>{try{await api('photo',{id,image});return false}catch{return true}},[id,img]));
- yes(B);await act(B,'deliver');await wait(A,'delivered');
+ await Promise.all([yes(B),act(B,'deliver')]);await wait(A,'delivered');
  if(D){
   await D.click('#refresh');await D.waitForFunction(()=>!busy);const record=D.locator('[data-op=order][data-key="'+id+'"]').first();await record.click();
   await D.waitForSelector('[data-op=photo]');await act(D,'photo');await D.waitForSelector('#lightbox img');await D.click('#lightbox button');
   await D.getByText('查看聊天图片').first().click();await D.waitForSelector('#lightbox img');await D.click('#lightbox button');await fit(D,'photo review')
  }
  console.log('claim, arrival, message, photo, nonparticipant denied, staff verification OK');
- yes(A);await act(A,'release');await wait(B,'paid');
+ await Promise.all([yes(A),act(A,'release')]);await wait(B,'paid');
  a.deepEqual(await A.evaluate(()=>[s.balance,s.held]),[295,0]);a.equal(await B.evaluate(()=>s.balance),305);
  await act(A,'rate');
  a.deepEqual(await A.locator('.score').evaluateAll(inputs=>inputs.map(x=>x.getAttribute('aria-label'))),['守约 · 40%','沟通 · 30%','守时 · 30%']);
@@ -171,16 +171,16 @@ async function run(){
  await go(A,'me');await go(A,'12');
  await A.waitForSelector('#sharebuilding');await A.check('#sharebuilding');await A.check('#allowAgents');await act(A,'privacy');
  await B.click('a[aria-label=返回]');await B.waitForFunction(()=>page==='visit'&&!app.inert);await B.waitForSelector('a.chatLink');await B.locator('.chatLink').first().click();
- await B.waitForSelector('[data-op=duet]');yes(B);await act(B,'duet');a.equal(await B.locator('#messages .bubble').count(),4);
+ await B.waitForSelector('[data-op=duet]');await Promise.all([yes(B),act(B,'duet')]);a.equal(await B.locator('#messages .bubble').count(),4);
  console.log('avatar visit, direct messages, style, disclosure and consented duet OK');
  await go(A,'11');await go(B,'11');await go(B,'take');
- const dispute=await publish();yes(B);await B.locator('[data-key="'+dispute+'"]').click({timeout:72000});await wait(A,'accepted');yes(A);await act(A,'confirm');await act(A,'challenge');await act(A,'report');await wait(B,'disputed');
+ const dispute=await publish();await Promise.all([yes(B),B.locator('[data-key="'+dispute+'"]').click({timeout:72000})]);await wait(A,'accepted');await Promise.all([yes(A),act(A,'confirm')]);await act(A,'challenge');await act(A,'report');await wait(B,'disputed');
  if(D){
   await D.click('#refresh');await D.waitForFunction(()=>!busy);await D.locator('[data-op=order][data-key="'+dispute+'"]').first().click();await act(D,'ticket');await D.waitForSelector('.case p');
-  await D.fill('#reason','双方确认尚未交接');yes(D);await act(D,'returnFunds');await wait(A,'refunded');await wait(B,'refunded');a.deepEqual(await A.evaluate(()=>[s.balance,s.held]),[295,0]);
+  await D.fill('#reason','双方确认尚未交接');await Promise.all([yes(D),act(D,'returnFunds')]);await wait(A,'refunded');await wait(B,'refunded');a.deepEqual(await A.evaluate(()=>[s.balance,s.held]),[295,0]);
   console.log('dispute, support summary, manual refund and synchronized ledgers OK')
  }else throw Error('staff credential required to exercise disputes');
- await go(B,'moments');await B.locator('.post .visitFace').first().click();await B.waitForSelector('[data-op=mute]');yes(B);await act(B,'mute');
+ await go(B,'moments');await B.locator('.post .visitFace').first().click();await B.waitForSelector('[data-op=mute]');await Promise.all([yes(B),act(B,'mute')]);
  await B.waitForSelector('.cover');a(!await B.evaluate(async n=>{try{await api('visit',{number:n});return true}catch{return false}},await A.evaluate(()=>member.number)));
  a.deepEqual(errors,[])
  }catch(err){for(const p of [A,B,C,D])if(p)console.log(await p.evaluate(()=>[location.hash,document.querySelector('#toast:not([hidden]),#notice,#loginError')?.textContent?.slice(0,80),document.querySelector('h1')?.innerText,typeof busy==="undefined"?null:[busy,virtual,tab,info?.virtual?.length,!!view?.classmate]]).catch(()=>''));throw err}

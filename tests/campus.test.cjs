@@ -1,3 +1,4 @@
+const {attachPhoto}=require('./handoff.cjs');
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict'),{hub}=require('../hub.cjs'),{spaces}=require('../spaces.cjs'),{parse,places}=require('../rules.cjs'),campus=require('../campus.cjs');
 async function rig(t,count=4){
@@ -62,7 +63,7 @@ test('昵称默认公开；手动隐藏后覆盖历史订单、接单日志、�
  a.equal((await run(1,'profile')).hideNick,false);
  a.equal((await run(0,'visit',{number})).other.nick,user.nick);
  await run(1,'settings',{listed:true});await run(0,'direct',{number,text:'你好'});
- const id=(await send()).orders[0].id;await act(1,'claim',{id});await act(0,'confirm');await act(1,'deliver');await act(0,'release');
+ const id=(await send()).orders[0].id;await act(1,'claim',{id});await act(0,'confirm');await attachPhoto(act,1);await act(1,'deliver');await act(0,'release');
  await act(1,'sendPost',{open:true});await run(1,'heart',{id:'V1-0',on:true,unified:true});await run(1,'say',{id:'V1-0',text:'你好',unified:true});
  const old=await run(0,'get');await run(1,'saveProfile',{hideNick:true});
  a.ok(await run(0,'get',{ifRevision:old.rev+':'+old.namesRev}));
@@ -94,7 +95,7 @@ test('取货和抵达须本人逐次同意；位置只取自双方的任务卡�
  a.equal((await staff()).location,'三舍大厅');a.equal((await status()).trip.place,'三舍大厅');
  a.equal((await status()).status,'meeting');a.equal((await run(0,'get')).held,5);
  a.equal((await run(2,'get')).orders.length,0);
- await act(1,'deliver');await act(0,'release');a.equal((await run(1,'get')).balance,305)
+ await attachPhoto(act,1);await act(1,'deliver');await act(0,'release');a.equal((await run(1,'get')).balance,305)
 });
 test('地图授权与昵称分别保存，屏蔽后移除；后台包含全部 24 位预置同学',async t=>{
  const {run}=await rig(t,2);

@@ -68,6 +68,7 @@ function matching(db,store,trust,record,community){
  }
  async function ask(o,plan,users,negotiate,t){
   let remaining=3;
+  const {remark,...terms}=o.card; // Notes are for people, not the A2A negotiation log.
   const from=store.friends.trail.actor(o.sender);
   plan.pending=[];plan.events=[];
   if(!o.routes.length)plan.events.push({ref:o.id,at:t,kind:'dispatch',from,reason:(o.card.item||o.card.task)+' · '+o.card.place+' · '+o.card.time+' · '+o.card.amount+' 积分'});
@@ -79,7 +80,7 @@ function matching(db,store,trust,record,community){
    const wave=users.slice(offset,offset+remaining);
    const results=await Promise.all(wave.map(async(u,i)=>{
     const blocked=trust.busy(u.number,o.card.time);
-    const data={type:'OFFER',order:o.id,round,from:'owner',to:'candidate-'+round+'-'+(offset+i),card:o.card,profile:{member:true,role:u.role,min:1,from:0,to:24,blocked}};
+    const data={type:'OFFER',order:o.id,round,from:'owner',to:'candidate-'+round+'-'+(offset+i),card:terms,profile:{member:true,role:u.role,min:1,from:0,to:24,blocked}};
     const a=await negotiate(i,data);
     check(a.a2a&&a.type===(a.ok?'PROPOSE':'DECLINE')&&a.ok===!blocked,'未能确认匹配条件');
     return {u,a}

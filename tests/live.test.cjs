@@ -1,3 +1,4 @@
+const {attachPhoto}=require('./handoff.cjs');
 const test=require('node:test'),a=require('node:assert/strict'),{hub}=require('../hub.cjs'),{spaces}=require('../spaces.cjs'),{parse}=require('../rules.cjs');
 async function rig(t,count=3){
  let time=Date.now();const h=hub(':memory:',()=>time,spaces);t.after(()=>h.stop());
@@ -46,7 +47,7 @@ test('15: ten member requests, including four second-round acceptances and a sep
    const user=(await run(n,'get')).member;
    if(first.includes(user.number)===(j>=4)&&(await run(n,'hall')).some(v=>v.id===id)){taker=n;break}
   }
-  a.ok(taker);await act(taker,'claim',{id});await act(0,'confirm');await act(taker,'deliver');await act(0,'release');
+  a.ok(taker);await act(taker,'claim',{id});await act(0,'confirm');await attachPhoto(act,taker);await act(taker,'deliver');await act(0,'release');
   const offers=(await staff('trace',{ref:id})).events.filter(e=>e.json);
   for(const r of new Set(offers.map(e=>e.round)))a.ok(offers.filter(e=>e.round===r).length<=3)
  }
@@ -105,7 +106,7 @@ test('14: reverse-direction flags, no self-pair false positive, manual outcomes 
  const {act,send,staff,run,advance}=await rig(t);
  for(let i=0;i<3;i++){
   const id=(await send()).orders[0].id;
-  await act(1,'claim',{id});await act(0,'confirm');await act(1,'deliver');await act(0,'release');
+  await act(1,'claim',{id});await act(0,'confirm');await attachPhoto(act,1);await act(1,'deliver');await act(0,'release');
   await act(1,'rate',{dimensions:[5,5,5]});advance(1000)
  }
  const v=await staff();const alert=v.cases.find(c=>c.origin==='member');
@@ -125,7 +126,7 @@ test('16: negotiated diary is factual, preserves role and keeps notes, locations
   await run(0,'saveProfile',{role,style:'用短句问候'});
   const id=(await send()).orders[0].id;
   await act(1,'claim',{id});await act(0,'confirm');await act(1,'orderTalk');await act(1,'note',{text:'我的留言'});
-  await act(1,'deliver');const o=(await act(0,'release')).orders[0],d=diaryFor(o);
+  await attachPhoto(act,1);await act(1,'deliver');const o=(await act(0,'release')).orders[0],d=diaryFor(o);
   a.match(d.story,/1 轮问了 2 位/);a.match(d.story,/1 次交接/);a.equal(d.voice,role);
   a.doesNotMatch(JSON.stringify(d),/我的留言|图书馆|抵达|同学号/);a.ok(!JSON.stringify(d).includes(id));intros.add(d.intro)
  }
@@ -147,6 +148,15 @@ test('Judge has separate credentials and DB; operator actions and tokens cannot 
   a.equal((await post(where,no,'support')).status,403);
   a.equal((await post(where,ok,'support')).status,200)
  }
+ const login=await post('judge/',judge,'deskLogin');
+ const value=(await login.json()).token;a.match(value,/^[a-f0-9]{64}$/);
+ const desk=(prefix,op)=>post(prefix,'session:'+value,op);
+ a.equal((await desk('judge/','deskResume')).status,200);
+ a.equal((await desk('','support')).status,401);
+ a.equal((await desk('judge/','deskLogin')).status,403);
+ a.equal((await desk('judge/','support')).status,200);
+ a.equal((await desk('judge/','deskLogout')).status,200);
+ a.equal((await desk('judge/','support')).status,401);
  const who=await (await post('judge/',judge,'login',{username:'probe',password:'test'},'action')).json();
  a.equal((await post('',who.session,'profile',{},'action')).status,401);
  a.equal((await post('judge/',who.session,'profile',{},'action')).status,200);
@@ -177,4 +187,25 @@ test('Anonymous safety counters and ten-request window cannot mix old orders',as
  a.deepEqual((await staff()).safety,{blocked:1,mutes:1,rate:1,sensitive:15});
  advance(61000);await send();a.equal((await staff('trace',{since})).total,1);
  a.doesNotMatch(JSON.stringify((await staff()).safety),/课表|你好/)
+});
+
+test('普通单：首轮三位，每 20 秒扩围，满一分钟后其余可接人也能收到提醒，十分钟到期',async t=>{
+ const {run,send,advance}=await rig(t,16);
+ await run(15,'settings',{open:false});
+ await run(14,'settings',{busy:[['12:00','13:00']]});
+ const {id}=(await send()).orders[0];
+ const visible=async()=>{
+  const counts=await Promise.all(Array.from({length:15},async(_,i)=>
+   (await run(i+1,'hall',{alertsOnly:true})).some(o=>o.id===id)));
+  a.deepEqual(counts.slice(-2),[false,false]);
+  return counts.filter(Boolean).length
+ };
+ a.equal(await visible(),3);
+ advance(19999);a.equal(await visible(),3);
+ advance(1);a.equal(await visible(),6);
+ advance(20000);a.equal(await visible(),9);
+ advance(20000);a.equal(await visible(),13);
+ a.equal((await run(0,'get')).orders[0].openToAll,true);
+ advance(540000);a.equal(await visible(),0);
+ a.equal((await run(0,'get')).held,0)
 });

@@ -12,6 +12,7 @@ function start(port=46116,filename,edgeSocket,operatorKey){
  const dir=path.join(path.dirname(filename),'judge');
  const demo=filename!==':memory:'&&fs.existsSync(path.join(dir,'staff.hash'))?path.join(dir,'demo.sqlite'):null;
  const jury=demo?hub(demo,Date.now,spaces):null,canJudge=demo?adminGuard(demo):null;
+ const deskSessions=new Map(),deskTTL=15*60*1000;
  const simulations=new Map();
  const crypto=require('node:crypto'),tokenHash=v=>crypto.createHash('sha256').update(v).digest('hex');
  async function endPreview(id,reason){
@@ -25,7 +26,7 @@ function start(port=46116,filename,edgeSocket,operatorKey){
   if(credits<cost)return false;
   credits-=cost;return true;
  }
- const expiry=setInterval(()=>{for(const [id,s] of simulations)if(s.until<=Date.now())endPreview(id,'超时退出').catch(()=>{})},5000);expiry.unref();
+ const expiry=setInterval(()=>{for(const [id,s] of deskSessions)if(s.until<=Date.now())deskSessions.delete(id);for(const [id,s] of simulations)if(s.until<=Date.now())endPreview(id,'超时退出').catch(()=>{})},5000);expiry.unref();
  const timer=setInterval(()=>Promise.all([main.run({op:'tick'}),jury?.run({op:'tick'})]).catch(()=>console.error('结算巡检失败')),1000);timer.unref();
  function customer(v){
   if(!v?.orders)return v;
@@ -79,7 +80,13 @@ function start(port=46116,filename,edgeSocket,operatorKey){
   if(!sim||sim.h!==h||sim.until<=Date.now())return out(401,{error:'模拟已结束，请从会员列表重新进入'});
   key=sim.scope
  }
- if(management&&!(judging?canJudge:isOperator)(q))return out(403,{error:'需要管理员凭证'});
+ // The edge intentionally strips cookies. Use a short opaque bearer, scoped to one host and store.
+ const proof=q.headers['x-tuntun-operator'];
+ const browserDesk=management&&typeof proof==='string'&&/^session:[a-f0-9]{64}$/.test(proof);
+ const sid=browserDesk&&tokenHash(proof.slice(8)),session=sid&&deskSessions.get(sid);
+ if(browserDesk){
+  if(!session||session.h!==h||session.origin!==origin||session.until<=Date.now())return out(401,{error:'客服登录已过期，请重新登录'})
+ }else if(management&&!(judging?canJudge:isOperator)(q))return out(403,{error:'需要管理员凭证'});
  if(['/api/state','/api/action'].includes(q.url)&&!key)return out(401,{error:'请刷新后重新登录'});
  if(q.url.startsWith('/api/')&&!available(q.method==='POST'?0.8:0.25))return out(429,{error:'请求较多，请稍后再试'});
  if(q.method==='GET'){
@@ -109,6 +116,18 @@ function start(port=46116,filename,edgeSocket,operatorKey){
  let bytes=0,arr=[];for await(const b of q){if((bytes+=b.length)>8192)return out(413,{error:'输入过长'});arr.push(b)}
  const x=JSON.parse(Buffer.concat(arr));if(!x||typeof x.op!=='string'||x.op==='tick')throw Error('操作无效');
  if(management){
+  if(x.op==='deskLogin'){
+   if(browserDesk)return out(403,{error:'请使用客服凭证登录'});
+
+   const token=crypto.randomBytes(32).toString('hex');
+   deskSessions.set(tokenHash(token),{origin,h,until:Date.now()+deskTTL});
+   return out(200,{token})
+  }
+  if(browserDesk){
+   if(x.op==='deskLogout'){deskSessions.delete(sid);return out(200,{ok:true})}
+   if(x.op==='deskResume'||q.headers['x-tuntun-active']==='1')session.until=Date.now()+deskTTL;
+   if(x.op==='deskResume')return out(200,{ok:true})
+  }
   if(x.op==='helpStaff')return out(200,await h.run(x));
   if(x.op==='support')return out(200,{...await h.run(x),simulationEnabled:true});
   if(x.op==='simulate'){

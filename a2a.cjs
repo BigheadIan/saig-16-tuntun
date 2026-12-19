@@ -1,7 +1,7 @@
 'use strict';
 // A2A 1.0 JSON-RPC, synchronous SendMessage skill. No payment or order authority.
 const {randomUUID}=require('node:crypto');
-const {screen,people,places,tasks,items,check}=require('./rules.cjs');
+const {screen,people,places,tasks,cardText,check}=require('./rules.cjs');
 function card(url){
  return {name:'豚豚 · 顺路协商',description:'核对校园互助条件，返回意愿，不代替本人接单。',version:'1.0.0',
   supportedInterfaces:[{url,protocolBinding:'JSONRPC',protocolVersion:'1.0'}],
@@ -24,13 +24,18 @@ function reply(req,threadId,internal=false){
    if(next)check(typeof d.previous==='string'&&d.previous.length>0);
    const options=d.topic==='hello'?
     {warm:['今天有什么小事让你开心？','有人愿意停下来聊聊，就是一件开心的事。'],bright:['来击个掌！今天想做什么？','想去江边吹吹风，听首新歌！'],calm:['平时喜欢怎样放松？','我喜欢安静地读几页书。你呢？']}:
-    {warm:['我们按约定交接，到了可以互相提醒吗？','可以提醒主人回报到场，交付后再由本人确认。'],bright:['一起核对交接进度吧！','收到！到场、送达、收货都等本人点确认。'],calm:['请核对是否已回报到场。','以下以本人回报为准，未回报不代表没有到场。']};
+    {warm:['我想帮主人确认一下，交接还顺利吗？','我看了一下，'],bright:['我们来对一下进度吧！现在到哪一步了？','查到啦！'],calm:['请核对一下这笔订单的最新进度。','记录显示，']};
    const [first,last]=options[d.role];let text=next?last:first;
    if(next&&d.topic==='hello'){
     const i=d.previous.includes('开心')?0:d.previous.includes('放松')?1:2;
     text=({warm:['听见你的招呼，我就挺开心。','我会慢慢散步，听一听风。','想陪朋友散散步。'],bright:['刚听到一首超喜欢的歌！','去江边跑两圈，能量就回来啦！','想去江边吹风，听首新歌！'],calm:['能安静读几页书，我就很满足。','看书，或者整理今天的笔记。','先读完手边这本书。']})[d.role][i]
    }
-   if(d.topic==='handoff'&&next)text=(d.arrived?'已有本人到场回报。':'还没有到场回报。')+(d.photo?'已上传交付照。':'尚未提交交付照。')+text;
+   if(d.topic==='handoff'&&next){
+    const step=d.stage==='disputed'?'客服正在核实，积分仍冻结。':d.stage==='delivered'?'接单人已标记送达，正在等求助人确认收货。':
+     d.helperHere?'接单人已回报到场，交付后记得标记送达。':d.travelling?'接单人已回报前往取货点，还没回报抵达。':
+     d.arrived?'求助人已到场，正在等接单人。':'还没有人回报到场。到交接点后，可以在订单里告诉对方。';
+    text=last+step+(d.photo?'交付照也可以在订单里查看。':'')
+   }
    if(d.topic==='hello'&&typeof d.line==='string'&&d.line)text=d.line;
    if(d.topic==='proxy'){
     check(!next&&Number.isInteger(d.intent)&&d.intent>=0&&d.intent<5);
@@ -43,7 +48,7 @@ function reply(req,threadId,internal=false){
    data={type:'DIALOG',text,order:d.order,round:d.round,from:d.to,to:d.from,threadId}
   }else{
   check(m.role==='ROLE_USER'&&typeof m.messageId==='string'&&m.messageId&&m.parts.length===1&&d.type==='OFFER');
-  check(tasks.includes(c.task)&&places.includes(c.place)&&(!c.item||items.includes(c.item))&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)&&Number.isInteger(c.amount)&&c.amount>=1&&c.amount<=50);
+  check(tasks.includes(c.task)&&places.includes(c.place)&&cardText(c.item)!==null&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)&&Number.isInteger(c.amount)&&c.amount>=1&&c.amount<=50);
   const u=internal?d.profile:people.find(x=>x.id===d.candidate);check(u);
   const result=screen(u,c);
   if(internal&&u.member)result.reason=result.ok?'已收到邀请，等本人确认。':'这次不方便接单，谢谢邀请。';

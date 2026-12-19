@@ -130,6 +130,7 @@ function trust(db,store){
   const orders=[];
   for(const {scope,body} of all('SELECT scope,body FROM previews WHERE orders>0 ORDER BY updated DESC')){
    for(const o of JSON.parse(body).orders)if(o.side==='owner'||o.virtual)orders.push({virtual:!!o.virtual,scope,id:o.id,at:o.at,status:o.status,from:o.sender?.nick||virtual.find(m=>m.scope===scope)?.name,to:o.recipient?.nick||people.find(u=>u.id===o.helper)?.name,item:o.card.item||o.card.task,amount:o.card.amount,
+    place:o.card.place,pickup:o.card.pickup,asked:o.routes?.some(r=>r.batch?.length>0)||false,
     ...(flagged.has(o.id)?{review:{
      pickup:o.card.pickup,place:o.card.place,time:o.card.time,closed:o.closed,
      sender:o.sender?.number,recipient:o.recipient?.number,

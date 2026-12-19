@@ -33,7 +33,7 @@ async function main(){
   await desk.fill('#access',staff);await desk.click('#enter');await desk.waitForSelector('#desk:visible');
   await shot(desk,'orders');
   for(const id of [5,2,7]){
-   await desk.click('[data-op=tab][data-key="'+id+'"]');await desk.waitForFunction(id=>tab===id&&!busy,id);
+   await require('./desk-nav.cjs')(desk,id);await desk.waitForFunction(id=>tab===id&&!busy,id);
    if(id===2)await desk.locator('.riskEvidence summary').first().click();
    await shot(desk,'staff-'+id)
   }

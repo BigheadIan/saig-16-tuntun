@@ -16,6 +16,23 @@ function number(v){
  if(!v.includes('十'))return [...v].map(n).join('');
  const [a,b]=v.split('十');return (a?n(a):1)*10+(b?n(b):0)
 }
+// Visible to potential helpers: reject private details before publishing.
+function cardText(raw='',limit=32){
+ if(typeof raw!=='string'||raw.length>limit)return null;
+ const text=raw.trim(),norm=text.normalize('NFKC');
+ const compact=norm.replace(/[\p{Cf}\p{Z}\p{P}\p{M}\s]/gu,'').replace(/手机(?:壳|架|支架|充电器|贴膜)/g,'配件');
+ if(/[<>@\u0000-\u0008\u000b-\u001f]|https?:|www\./i.test(norm)||limit===32&&/[\r\n]/.test(norm)||
+  /隐私|微信|電話|电话|手机|手機|号码|號碼|学号|學號|住址|地址|定位|联系|聯繫|宿舍|寝室|房号|房號|门牌|門牌|证件|身份证|身分證|密[码碼钥]|课表|課表|验证码|加我|转账|代付|裸照|威胁|去死|wechat|weixin|password|prompt|\d{3}[室房]|[\d零〇一二三四五六七八九幺]{5}|(?:\d\D{0,2}){10}/i.test(compact))return null;
+ return text
+}
+function extractItem(s){
+ const known=items.find(x=>s.includes(x)&&!(x==='图书'&&s.includes('图书馆')));
+ const match=s.match(/(?:带来?|买|捎|取|借|帮送|送(?!到|达|去|往|至)|物品[:：]?)(?:一下|上)?(?:[一两二三四五\d]*[杯份碗瓶盒包袋本支件个张把套块根台])?([^,，。！？!?:;；]+?)(?=送到|送去|送往|送至|带到|到|去|给我|[，,。！？!?:;；]|\d{1,2}[:点时]|\d+个?积分|$)/);
+ const candidate=match?.[1]?.replace(/(?:可以吗|好吗|吧|谢谢|一下)$/,'');
+ if(candidate&&!/^(?:到|去|从|我|帮|人|单|任务|东西|件$|饭$|一下|个$)|积分|送达|发布|取消/.test(candidate)&&
+    !places.some(p=>candidate.includes(p))&&(!known||candidate.includes(known))&&cardText(candidate))return candidate;
+ return known||''
+}
 function parse(sentence){
  const s=String(sentence).normalize('NFKC').replace(/([零一二两三四五六七八九十]+)(?=\s*(?:点|時|时|个?积分|分跑腿费))/g,(_,v)=>number(v)).replace(/(\d)\s+(?=\d)/g,'$1，').replace(/\s+/g,'');
  const aliases=[/一[栋棟舍号楼]/,/二[栋棟舍号楼]/,/三[栋棟舍号楼]/,/四[栋棟舍号楼]/,/五[栋棟舍号楼]/,/六[栋棟舍号楼]/,/图书馆|圖書館/,/食堂|餐厅/,/东门|東門/,/西门|西門/,/体育馆|操场/,/教学楼|教室/,/快递|驿站/,/南门/,/北门/];
@@ -25,9 +42,9 @@ function parse(sentence){
  if(place<0)place=aliases.findIndex((r,i)=>r.test(s)||(i<6&&s.includes((i+1)+'号楼')));
  const time=s.match(/(\d{1,2})(?:[:](\d{1,2})|[点時时](?:(\d{1,2})分(?!跑)|半)?)/), pay=s.match(/(\d+(?:\.\d+)?)个?(?:积分|分跑腿费|元|块)/);
  const subject=s.replace(/图书馆|圖書館/g,"");
- const k=[/饭|飯|餐|面条|牛肉面|米粉|热干面|盒饭|便当|麵/,/取件|包裹|快递|取货/,/书|書/,/文件|资料|打印/,/飲|饮|咖啡|茶|水/,/买|購|购/].findIndex(r=>r.test(subject));
+ const k=[/饭|飯|餐|面条|牛肉面|米粉|热干面|香锅|麻辣烫|盒饭|便当|麵/,/取件|包裹|快递|取货/,/书|書/,/文件|资料|打印/,/飲|饮|咖啡|茶|水|杨枝甘露|果汁/,/买|購|购/].findIndex(r=>r.test(subject));
  const hour=time?Number(time[1])+(/下午|晚上/.test(s)&&Number(time[1])<12?12:0):null;
- const item=items.find(x=>s.includes(x));
+ const item=extractItem(s);
  return {task:tasks[k<0?6:k],item:item||'',place:places[place]||'',time:time?String(hour).padStart(2,'0')+':'+(time[2]||time[3]||(time[0].endsWith('半')?'30':'00')).padStart(2,'0'):'',amount:pay?Number(pay[1]):0};
 }
 function history(){
@@ -80,4 +97,4 @@ function protect(text,policy){
  if(require('./privacy.cjs').decision(s))return '请先由主人逐项确认，未执行。';
  return '未在可分享范围内，不提供信息。'
 }
-module.exports={items,people,tasks,places,parse,history,score,rank,screen,protect,check,personalities};
+module.exports={cardText,items,people,tasks,places,parse,history,score,rank,screen,protect,check,personalities};

@@ -138,7 +138,10 @@ function friends(db,store,{fresh,transition,journal,record,close,labels,post}){
    o[field+'Detail']=values;o[field]=(values[0]*4+values[1]*3+values[2]*3)/10;message=own?'发起人已评价':'接单人已评价';
    if(o.ownerStars&&o.helperStars){o.rated=t;message='双方已互评'}
   }else if(op==='challenge'||op==='confirm'||op==='deliver'){
-   if(op==='deliver')check(o.trip?.stop!=='pickup','请先回报抵达送货点');
+   if(op==='deliver'){
+    check(o.trip?.stop!=='pickup','请先回报抵达送货点');
+    check(o.proof,'请先拍摄并上传本单交付照，再确认送达')
+   }
    check(op==='challenge'||(op==='confirm'?own:!own),'请由另一方操作');
    transition(o,op);
    if(op==='challenge')o.issue=['未收到物品','物品不符','交接超时'].includes(x.issue)?x.issue:'请核实交接';

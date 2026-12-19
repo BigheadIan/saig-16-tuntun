@@ -60,17 +60,24 @@ window.serviceUI=(()=>{
   }catch(e){warn(e)}
  }
  async function dismiss(){
-  if(voice.active&&!confirm('退出会同时挂断本次语音，确定吗？'))return;
+  if(voice.active&&!await ttConfirm('退出会同时挂断本次语音，确定吗？'))return;
   if(voice.active)await voice.hang();
   opened=false;generation++;el('careWindow')?.remove()
  }
  function list(data){
+  window.updateDeskQueue?.(data);
   const incoming=data.queue.filter(t=>t.voice==='ringing'),waiting=data.queue.filter(t=>t.state==='waiting');
   const num=data.orders.length+new Set([...waiting,...incoming].map(t=>t.id)).size;
   const target=document.querySelector('[data-op=tab][data-key="7"]');
   if(target){
    target.textContent=incoming.length?'来电 '+incoming.length:'客服工作台'+(num?' · '+num:'');
-   target.classList.toggle('alertCall',!!incoming.length)
+   target.classList.toggle('alertCall',!!incoming.length);
+   const count=el('queueCount');
+   if(count){
+    count.hidden=!num;count.textContent=incoming.length?'来电 '+incoming.length:String(num);
+    count.setAttribute('aria-label',incoming.length?'语音来电 '+incoming.length:'客服待处理 '+num);
+    count.closest('button').classList.toggle('alertCall',!!incoming.length)
+   }
   }
   if(incoming.length&&ringing!==incoming[0].callId){
    ringing=incoming[0].callId;
@@ -122,7 +129,7 @@ window.serviceUI=(()=>{
    if(id==='reject'){update(await voice.decline(selection));return}
    const input=el('careInput'),text=input.value.trim();
    if(id==='send'&&!text)return;
-   if(id==='close'&&!confirm('结束本次会话？不会更改任何订单。'))return;
+   if(id==='close'&&!await ttConfirm('结束本次会话？不会更改任何订单。'))return;
    const res=await request({event:id,ref,text:id==='send'?text:undefined});
    if(id==='send'&&input.value.trim()===text)input.value='';
    update(res)
@@ -135,5 +142,5 @@ window.serviceUI=(()=>{
  function reset(){generation++;opened=false;voice.stop();ref='';last='';selection=null;el('careWindow')?.remove()}
  async function cycle(){await refresh();timer=setTimeout(cycle,staff||opened?1600:5500)}
  timer=setTimeout(cycle,1500);
- return {open,markup,refresh,reset,get active(){return voice.active}}
+ return {open,markup,refresh,reset,select:id=>dispatch('select',id),get active(){return voice.active}}
 })();

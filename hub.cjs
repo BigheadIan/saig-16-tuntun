@@ -1,7 +1,7 @@
 'use strict';
 const {DatabaseSync}=require('node:sqlite'),{Worker}=require('node:worker_threads');
 const Machine=require('./vendor/javascript-state-machine.cjs');
-const {history,score,rank,screen,parse,people,protect,places,tasks,personalities,check}=require('./rules.cjs');
+const {history,score,rank,screen,parse,cardText,people,protect,places,tasks,personalities,check}=require('./rules.cjs');
 const {probes,decision}=require('./privacy.cjs');
 const {social,post,feed}=require('./circle.cjs');
 const seeds=history();
@@ -32,7 +32,9 @@ function close(s,o,op,t){
 function newCard(c){
  check(c&&tasks.includes(c.task)&&places.includes(c.place)&&typeof c.time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)&&Number.isSafeInteger(c.amount)&&c.amount>0,'请核对品类、校内交接点、时间和整数积分。');
  check(c.pickup===undefined||places.includes(c.pickup),'请选择校内取货点');
- return {...(c.pickup?{pickup:c.pickup}:{}),task:c.task,item:parse(c.item||'').item,place:c.place,time:c.time,amount:c.amount}
+ const item=cardText(c.item),remark=cardText(c.remark,120);
+ check(item!==null&&remark!==null,'物品限 32 字，备注限 120 字，请勿填写联系方式、隐私或敏感内容');
+ return {...(c.pickup?{pickup:c.pickup}:{}),task:c.task,item,...(remark?{remark}:{}),place:c.place,time:c.time,amount:c.amount}
 }
 function hub(filename=':memory:',clock=Date.now,partition){
  const db=new DatabaseSync(filename);

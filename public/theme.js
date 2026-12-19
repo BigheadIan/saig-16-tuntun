@@ -23,3 +23,11 @@
  window.addEventListener('storage',e=>{if(e.key===key)apply(e.newValue)});
  window.addEventListener('pageshow',()=>apply(read()))
 })();
+
+window.legacyDesk=location.hostname==='demo.example.org'&&!/\/judge(?:\/|$)/.test(location.pathname);
+if(window.legacyDesk)document.addEventListener('DOMContentLoaded',()=>{
+ const link=document.createElement('a');
+ link.className='legacyEntry';link.href='https://tuntun.example.org/'+(document.getElementById('desk')?'manage':'');
+ link.textContent='当前是旧站，订单和接单提醒不互通。前往新版互助站 →';
+ document.body.prepend(link)
+});

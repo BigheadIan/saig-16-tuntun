@@ -1,3 +1,4 @@
+const {attachPhoto}=require('./handoff.cjs');
 const test=require('node:test'),a=require('node:assert/strict'),{hub}=require('../hub.cjs'),{spaces}=require('../spaces.cjs'),{parse}=require('../rules.cjs');
 async function rig(t,count=3){
  let time=Date.now();const h=hub(':memory:',()=>time,spaces);t.after(()=>h.stop());
@@ -41,7 +42,7 @@ test('协议交接不代替履约；多维信用可复算；公开日记与第�
  await a.rejects(act(0,'orderTalk'));await act(0,'confirm');
  const o=(await act(0,'orderTalk')).orders[0];
  a.equal(o.notes.length,2);a.equal(o.status,'meeting');a.ok(o.notes[0].a2a.request);
- await act(1,'deliver');await act(0,'release');await a.rejects(act(0,'rate',{dimensions:[5,5,0]}));
+ await attachPhoto(act,1);await act(1,'deliver');await act(0,'release');await a.rejects(act(0,'rate',{dimensions:[5,5,0]}));
  await act(0,'rate',{dimensions:[5,4,3]});await a.rejects(act(0,'rate',{dimensions:[5,5,5]}));
  const v=(await run(1,'trust')).mine;a.equal(v.sum,4.1);a.equal(v.score,95);
  await run(0,'sendPost',{id,confirm:true,open:true});a.equal((await run(2,'stream',{unified:true})).posts.length,25)

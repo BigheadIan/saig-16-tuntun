@@ -1,7 +1,7 @@
 'use strict';
 // Local disposable databases only: five fictional students and one staff desk.
 const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=require(process.env.PW_MODULE||'playwright');
-const dir='output/playwright/judge-evidence';
+const dir=process.env.TT_SHOTS||'output/playwright/judge-evidence';
 fs.mkdirSync(dir,{recursive:true});
 const random=()=>require('node:crypto').randomBytes(32).toString('hex'),admin=random();
 const path=require('node:path'),tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'judge-ui-'));
@@ -14,7 +14,7 @@ async function main(){
  try{
  async function create(staff=false){
   const p=await browser.newPage({viewport:staff?{width:1920,height:1080}:{width:390,height:844},locale:'zh-CN',timezoneId:'Asia/Shanghai'});
-  p.on('pageerror',err=>{console.log(err.message);errors.push(err.message)});p.on('dialog',d=>d.accept());p.setDefaultTimeout(9000);
+  p.on('pageerror',err=>{console.log(err.message);errors.push(err.message)});await require('./decisions.cjs').auto(p);p.setDefaultTimeout(9000);
   await p.goto(url+(staff?'manage':''));
   if(staff){await p.fill('#access',admin);await p.click('#enter');await p.waitForSelector('#desk:visible')}
   else{await p.fill('#username',random().slice(0,8));await p.fill('#password',random().slice(0,8));await p.click('#accountLogin button');await p.waitForSelector('#sentence')}
@@ -40,7 +40,7 @@ async function main(){
  await go(A,'persona');await shot(A,'16-01');
  await go(C,'prefs');await shot(C,'15-01');await shot(C,'15-02','#periods');
  const D=await create(true);
- const tab=async i=>{await D.click('[data-op=tab][data-key="'+i+'"]');await D.waitForFunction(i=>tab===i&&!busy,i)};
+ const tab=async i=>{await require('./desk-nav.cjs')(D,i);await D.waitForFunction(i=>tab===i&&!busy,i)};
  await tab(1);await D.fill('#find',sender);await D.click('[data-op=member]');await D.waitForSelector('[data-op=simulate]');await shot(D,'admin-01');
  await D.click('[data-op=simulate]');const frame=D.frameLocator('#simulation iframe');await frame.locator('#sentence').waitFor();
  assert.equal(await D.frames().at(-1).evaluate(()=>member.number),sender);
@@ -66,7 +66,7 @@ async function main(){
  await click(A,'confirm');await go(B,'order/'+id);await shot(B,'11-09','[data-op=moveStop]');
  await action(B,'moveStop',{stop:'pickup',shareStop:true});await go(A,'order/'+id);await shot(A,'11-10');await action(B,'moveStop',{stop:'dropoff',shareStop:true});
  await action(A,'orderTalk');await go(A,'order/'+id);await shot(A,'11-05','.bubble');
- await action(B,'deliver');await go(A,'order/'+id);await shot(A,'11-11');await action(A,'release');await go(A,'13');await shot(A,'13-02');
+ await require('../tests/handoff.cjs').attachPhoto(action,B);await action(B,'deliver');await go(A,'order/'+id);await shot(A,'11-11');await action(A,'release');await go(A,'13');await shot(A,'13-02');
  await go(A,'order/'+id);await click(A,'rate');await A.locator('.score').nth(1).press('ArrowLeft');
  for(let k=0;k<2;k++)await A.locator('.score').nth(2).press('ArrowLeft');
  await shot(A,'14-01');await click(A,'submitRating');await action(B,'rate',{dimensions:[5,5,5]});
@@ -98,7 +98,7 @@ async function main(){
    await tab(0);await D.click('[data-op=order][data-key="'+ref+'"]');await D.waitForSelector('#reason');await D.fill('#reason','双方核实后同意退回');await shot(D,'13-03');await go(A,'order/'+ref);await shot(A,'13-08');
    await D.click('[data-op=returnFunds]');await D.waitForFunction(()=>!busy&&view.orders[0].status==='refunded');
    await go(A,'13');await shot(A,'13-04')
-  }else{await action(p,'deliver');await action(A,'release')}
+  }else{await require('../tests/handoff.cjs').attachPhoto(action,p);await action(p,'deliver');await action(A,'release')}
   await diary(n)
  }
  await click(A,'zoom');await shot(A,'16-05');
@@ -121,14 +121,16 @@ async function main(){
  const one=async (i,draft)=>{
   const order=(await action(A,'dispatch',{card:draft,location:true,money:true,hall:true,publishCard:true})).orders[0];
   let peer;for(const p of [B,C,E,F])if((await api(p,'hall')).some(r=>r.id===order.id)){peer=p;break}
-  assert(peer);await action(peer,'claim',{id:order.id});await action(A,'confirm');await action(peer,'deliver');await action(A,'release');await action(A,'rate',{stars:5});return order.id
+  assert(peer);await action(peer,'claim',{id:order.id});await action(A,'confirm');await require('../tests/handoff.cjs').attachPhoto(action,peer);await action(peer,'deliver');await action(A,'release');await action(A,'rate',{stars:5});return order.id
  };
  await tab(5);await D.click('[data-op=measure]');await D.waitForFunction(()=>!busy&&measureSince!==null);
  for(const [i,draft] of ['热干面','咖啡','文件','奶茶','课本','盒饭','雨伞','矿泉水','快递','便当'].entries()){
   const c=require('../rules.cjs').parse(draft+'送到图书馆，16:30，2积分');
   await one(i,{...c,pickup:'食堂'})
  }
- await D.waitForFunction(()=>document.querySelector('#traceRate')?.innerText.includes('已接 10'));await shot(D,'15-06');
+ await D.waitForFunction(()=>document.querySelector('#traceRate')?.innerText.includes('已接 10'));await D.waitForFunction(()=>document.querySelectorAll('#recentOrders button').length===10&&document.querySelectorAll('#recentOrders em.done').length===10);
+ assert.equal(await D.locator('.mapMarks b').count(),10);
+ assert.equal(await D.locator('#recentOrders strong').first().innerText(),'便当');await shot(D,'15-06');
  await tab(2);await D.selectOption('#space','real');await D.waitForFunction(()=>!busy&&!virtual);await shot(D,'14-07');
  const ticket=await D.evaluate(()=>info.cases.find(c=>c.origin==='member'&&c.status==='pending')?.id);
  assert(ticket);await D.fill('#note'+ticket,'已核对同向重复记录');await D.click('[data-op=confirmed][data-key="'+ticket+'"]');await D.waitForFunction(()=>!busy);await shot(D,'14-08','div.risk:has-text("已确认异常")');

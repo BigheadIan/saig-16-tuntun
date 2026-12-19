@@ -11,7 +11,7 @@ const dir='output/playwright/help-review';fs.mkdirSync(dir,{recursive:true});
  async function page(i){
   const p=await b.newPage({viewport:i===2?{width:1920,height:1080}:{width:390,height:844},permissions:['microphone'],locale:'zh-CN',timezoneId:'Asia/Shanghai'});
   p.setDefaultTimeout(14000);p.on('pageerror',e=>{errors.push(e.message);console.log('error',e.message)});
-  p.on('dialog',d=>d.accept());
+  await require('./decisions.cjs').auto(p);
   p.on('response',r=>{if(r.status()>=400)console.log('response',r.status(),r.request().postDataJSON()?.op)});
   await p.addInitScript(()=>{
    window.pcm={played:0,sound:0};
@@ -48,11 +48,14 @@ const dir='output/playwright/help-review';fs.mkdirSync(dir,{recursive:true});
   const id=await A.evaluate(()=>s.orders[0].id);await act(B,'claim',{id});await act(A,'confirm');await act(B,'challenge',{issue:'物品不符'});
   await ask(A,'转人工');await A.waitForSelector('#chat [data-op=staffHelp]');await A.click('#chat [data-op=staffHelp]');await A.waitForSelector('#careInput');
   await A.fill('#careInput','这笔互助有争议，冻结的10积分会怎样？');await A.click('#careForm button');await A.waitForSelector('#careLog:has-text("10积分")');await shot(A,'05');
-  await D.click('[data-op=tab][data-key="7"]');await D.waitForSelector('[data-op=serviceOrder]');await D.waitForSelector('[data-care=take]');await shot(D,'06');
+  await D.click('#bell');await D.waitForSelector('[data-op=alertChat]');await D.waitForSelector('[data-op=alertOrder]');
+  await shot(D,'bell');await D.click('[data-op=alertChat]');await D.waitForSelector('[data-op=serviceOrder]');await D.waitForSelector('[data-care=take]');await shot(D,'06');
   await D.click('[data-care=take]');await D.waitForSelector('#careLog:has-text("客服已接入")');
   await D.fill('#careInput','核实期间积分保持冻结，双方可以补充交接证据。');await D.click('#careForm button');
   await A.waitForSelector('#careLog:has-text("核实期间")');await shot(A,'07');
   await A.click('[data-care=ring]');await D.waitForSelector('[data-care=answer]');await shot(D,'08');
+  await D.click('#bell');await D.waitForSelector('.pendingItem.urgent');
+  a.equal(await D.locator('[data-op=alertChat]').count(),1);await D.keyboard.press('Escape');
   await D.click('[data-care=answer]');await D.waitForSelector('#callStatus:has-text("已接通")');await A.waitForSelector('#callStatus:has-text("已接通")');
   for(const p of [A,D]){await p.waitForFunction(()=>window.pcm.played>=4&&window.pcm.sound>0);console.log('audio playback',await p.evaluate(()=>window.pcm))}
   await shot(A,'09');await shot(D,'10');await A.click('[data-care=hang]');await D.waitForFunction(()=>!window.serviceUI.active);
